@@ -1,28 +1,54 @@
-// Touch/pen input and display-only smoothing. Recognition receives the raw samples.
+// Touch/pen input and pressure-sensitive brush ink. Direction hints use raw coordinates.
 (() => {
   'use strict';
 
-  const coordinate = value => value.toFixed(2);
-  const pair = point => `${coordinate(point.x)} ${coordinate(point.y)}`;
-  function smoothPath(points) {
-    if (!points.length) return '';
-    let path = `M${pair(points[0])}`;
-    if (points.length === 1) return path;
-    for (let i = 1; i < points.length - 1; i++) {
-      const previous = points[i - 1], point = points[i], next = points[i + 1];
-      const ax = point.x - previous.x, ay = point.y - previous.y;
-      const bx = next.x - point.x, by = next.y - point.y;
-      const lengths = Math.hypot(ax, ay) * Math.hypot(bx, by);
-      const sharp = lengths > 0 && (ax * bx + ay * by) / lengths < .5;
-      if (sharp) path += ` L${pair(point)}`;
-      else path += ` Q${pair(point)} ${pair({ x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 })}`;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function inkOutline(points, complete = true) {
+    if (!points.length) return [];
+    // Unsupported hardware reports constant 0.5. Use measured force when it is
+    // available, otherwise derive a gentle pressure change from timed velocity.
+    const measured = points.some(p => p.pointerType !== 'mouse' && Number.isFinite(p.pressure)
+      && p.pressure > 0 && Math.abs(p.pressure - .5) > .015);
+    let pressure = measured ? clamp(points[0].pressure ?? .5, .05, 1) : .6;
+    let length = 0;
+    const input = points.map((point, i) => {
+      if (i) {
+        const previous = points[i - 1];
+        const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+        length += distance;
+        const elapsed = Number.isFinite(point.time) && Number.isFinite(previous.time)
+          ? clamp(point.time - previous.time, 1, 64) : 8;
+        const target = measured ? clamp(point.pressure ?? pressure, .05, 1)
+          : .78 - .5 * clamp(distance / elapsed / .55, 0, 1);
+        pressure += (target - pressure) * (1 - Math.exp(-elapsed / 24));
+      }
+      return [point.x, point.y, pressure];
+    });
+    return KanaDraw.freehand.getStroke(input, {
+      size: 3.8, thinning: .62, smoothing: .55, streamline: .12,
+      simulatePressure: false,
+      // Keep the live tip at the actual pointer; only taper after release.
+      last: true,
+      start: { cap: true, taper: 0 },
+      end: { cap: true, taper: complete ? Math.min(6, length * .18) : 0 }
+    });
+  }
+
+  function inkPath(points, complete = true) {
+    const outline = inkOutline(points, complete);
+    if (!outline.length) return '';
+    const pair = point => `${point[0].toFixed(2)} ${point[1].toFixed(2)}`;
+    const midpoint = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let path = `M${pair(midpoint(outline.at(-1), outline[0]))}`;
+    for (let i = 0; i < outline.length; i++) {
+      path += ` Q${pair(outline[i])} ${pair(midpoint(outline[i], outline[(i + 1) % outline.length]))}`;
     }
-    // Keep the tip exactly under the finger, including a fast final movement.
-    return `${path} L${pair(points[points.length - 1])}`;
+    return `${path} Z`;
   }
 
   function createInput(board, { canStart, onStart, onPaint, onEnd, onCancel }) {
-    let pointer = null, points = null, inverse = null, frame = null;
+    let pointer = null, pointerType = 'mouse', points = null, inverse = null, frame = null;
 
     function cancelFrame() {
       if (frame !== null) cancelAnimationFrame(frame);
@@ -53,9 +79,15 @@
       const x = event.clientX * inverse.a + event.clientY * inverse.c + inverse.e;
       const y = event.clientX * inverse.b + event.clientY * inverse.d + inverse.f;
       const box = board.viewBox.baseVal;
-      const point = { x: Math.max(box.x, Math.min(box.x + box.width, x)), y: Math.max(box.y, Math.min(box.y + box.height, y)) };
       const previous = points[points.length - 1];
+      const pressure = Number.isFinite(event.pressure) && (event.type !== 'pointerup' || event.pressure > 0)
+        ? clamp(event.pressure, 0, 1) : previous?.pressure ?? .5;
+      const point = {
+        x: clamp(x, box.x, box.x + box.width), y: clamp(y, box.y, box.y + box.height),
+        pressure, time: event.timeStamp, pointerType
+      };
       if (!previous || Math.hypot(previous.x - point.x, previous.y - point.y) > .08) points.push(point);
+      else if (event.type !== 'pointerup') previous.pressure = pressure;
     }
     function collect(event) {
       // Feature detection keeps Safari and other browsers without coalesced
@@ -74,6 +106,7 @@
       event.preventDefault();
       inverse = transform;
       pointer = event.pointerId;
+      pointerType = event.pointerType || 'mouse';
       points = [];
       append(event);
       try { board.setPointerCapture(pointer); } catch (_) { /* Synthetic pointers cannot capture. */ }
@@ -106,7 +139,7 @@
     window.addEventListener('blur', () => cancel());
     window.addEventListener('resize', () => cancel());
     // Scrolling or rotating changes the cached coordinate transform. Preserve
-    // accepted work and discard only a gesture interrupted by that change.
+    // existing ink and discard only a gesture interrupted by that change.
     window.addEventListener('scroll', () => cancel(), { passive: true, capture: true });
     window.visualViewport?.addEventListener('resize', () => cancel());
     window.visualViewport?.addEventListener('scroll', () => cancel());
@@ -123,5 +156,5 @@
     return { cancel, get active() { return points !== null; } };
   }
 
-  KanaDraw.drawing = { smoothPath, createInput };
+  KanaDraw.drawing = { inkPath, inkOutline, createInput };
 })();

@@ -89,6 +89,10 @@ async def run(browser):
                 await load()
                 result = await evaluate((ROOT / 'tests/browser-checks.js').read_text())
                 print('Practice checks:', json.dumps(result), flush=True)
+                result = await evaluate((ROOT / 'tests/direction-checks.js').read_text())
+                print('Direction advice checks:', json.dumps(result), flush=True)
+                result = await evaluate((ROOT / 'tests/brush-checks.js').read_text())
+                print('Brush ink checks:', json.dumps(result), flush=True)
                 result = await evaluate((ROOT / 'tests/touch-checks.js').read_text())
                 print('Touch drawing checks:', json.dumps(result), flush=True)
 
@@ -100,7 +104,7 @@ async def run(browser):
                     dimensions = await evaluate("({ viewport: innerWidth, content: document.documentElement.scrollWidth, hintEnabled: !document.querySelector('#hint').disabled })")
                     assert dimensions['content'] <= dimensions['viewport'], dimensions
                     assert dimensions['hintEnabled']
-                    targets = await evaluate("[...document.querySelectorAll('#scriptChoices button, #hint, .actions button')].map(button => ({id:button.id || button.textContent, width:button.getBoundingClientRect().width, height:button.getBoundingClientRect().height}))")
+                    targets = await evaluate("[...document.querySelectorAll('#scriptChoices button, #hint, .actions button')].filter(button => !button.hidden).map(button => ({id:button.id || button.textContent, width:button.getBoundingClientRect().width, height:button.getBoundingClientRect().height}))")
                     assert all(button['width'] >= 44 and button['height'] >= 44 for button in targets), targets
                     print('Layout:', width, dimensions, flush=True)
                     await screenshot(f'kana-{width}')
@@ -119,10 +123,28 @@ async def run(browser):
                 for i, point in enumerate(points):
                     await cdp('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{**point, 'id': 1, 'radiusX': 1, 'radiusY': 1, 'force': .5}]})
                 await cdp('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-                assert await evaluate("!document.querySelector('#check').disabled && !document.querySelector('#feedback').textContent.startsWith('Nice work.')"), 'Touch drawing must wait for Check'
+                assert await evaluate("!document.querySelector('#check').disabled && !document.querySelector('#feedback').textContent.startsWith('OK.')"), 'Touch drawing must wait for Check'
                 await evaluate("document.querySelector('#check').click()")
-                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Nice work.')"), 'Native touch drawing failed'
+                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('OK.')"), 'Native touch drawing failed'
+                assert await evaluate("(() => {const button=document.querySelector('#check'), box=button.getBoundingClientRect();return button.textContent==='Next' && !button.disabled && box.width>=44 && box.height>=44;})()"), 'Next must remain a large touch target after review'
+                await screenshot('kana-brush-review')
                 print('Native touch at 2× pixel density: passed', flush=True)
+
+                # A pressure-varying pen example for visual review of all strokes.
+                await cdp('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-color-scheme', 'value': 'light'}]})
+                await evaluate("""(() => {
+                  const board=document.querySelector('#board');
+                  for(let i=0;board.dataset.kana!=='h-き'&&i<115;i++)document.querySelector('#next').click();
+                  const template=KanaDraw.kana.getTemplate(KanaDraw.kana.ALL.find(item=>item.id===board.dataset.kana));
+                  for(const stroke of template.strokes) stroke.points.forEach((point,i,points)=>{
+                    const screen=new DOMPoint(point.x,point.y).matrixTransform(board.getScreenCTM());
+                    const type=i===0?'pointerdown':i===points.length-1?'pointerup':'pointermove';
+                    board.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,isPrimary:true,pointerType:'pen',pointerId:9,button:0,buttons:type==='pointerup'?0:1,pressure:type==='pointerup'?0:.18+.7*Math.sin(Math.PI*i/(points.length-1)),clientX:screen.x,clientY:screen.y}));
+                  });
+                  document.querySelector('#check').click();window.scrollTo(0,0);
+                })()""")
+                assert await evaluate("document.querySelector('#check').textContent==='Next'")
+                await screenshot('kana-pen-review')
 
                 await evaluate("document.querySelector('[data-script=both]').click(); document.querySelector('[data-order=mixed]').click(); if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 await load()

@@ -125,9 +125,9 @@ main { max-width: 640px; padding: 12px 24px 0; margin: auto; }
 }
 .wide #board { aspect-ratio: 198 / 109; }
 .grid { stroke: var(--grid); stroke-width: .4; stroke-dasharray: 1.2 1.6; fill: none; }
-.guide, .ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.guide { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .guide { stroke: var(--guide); stroke-width: 3.6; opacity: .7; }
-.ink { stroke: var(--ink); stroke-width: 2.5; }
+.ink { fill: var(--ink); stroke: none; }
 .start-dot { fill: var(--accent); stroke: var(--surface); stroke-width: .7; }
 .stroke-number { fill: var(--accent); font-size: 4.5px; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 1.2px; stroke-linejoin: round; }
 .wide .stroke-number { font-size: 7px; stroke-width: 1.6px; }
@@ -137,6 +137,8 @@ main { max-width: 640px; padding: 12px 24px 0; margin: auto; }
 .feedback.retry { color: var(--warning); }
 .actions { display: flex; gap: 8px; }
 .actions #next { margin-left: auto; }
+.actions.reviewed { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 2fr); }
+.actions.reviewed .primary { margin-left: auto; }
 .actions .primary { min-width: 100px; border-color: var(--accent); color: var(--surface); background: var(--accent); }
 .actions .primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .help { margin: 16px 0 0; text-align: center; color: var(--muted); font-size: .875rem; }
@@ -174,6 +176,7 @@ footer a { color: var(--accent); text-underline-offset: 3px; }
   .actions button { padding: 10px 4px; font-size: .875rem; }
   .actions #next { margin-left: 0; }
   .actions .primary { min-width: 0; }
+  .actions.reviewed .primary { margin-left: 0; }
   .board-footer { font-size: .875rem; }
   .reference-grid { gap: 10px; }
   .reference-grid figure { padding: 12px 8px; }

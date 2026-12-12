@@ -63,3 +63,19 @@ at runtime. The font license and credits accompany the rendered examples.
 
 Klee One is Fontworks' pencil/pen-style typeface. It is included to illustrate
 handwriting variation, not as the exercise's stroke-order reference.
+
+## Perfect Freehand — brush ink
+
+- Project/source: https://github.com/steveruizok/perfect-freehand
+- Published version: `1.2.3` (npm package `perfect-freehand`).
+- Archive: https://registry.npmjs.org/perfect-freehand/-/perfect-freehand-1.2.3.tgz
+- SHA-512 integrity: `bHZSfqDHGNlPpgH2yxXgPHlQSPpEbo+qg7li0M78J9vNAi2yjwLeA4x79BEQhX44lEWpCLSFCeRZwpw0niiXPA==`
+- Copyright © 2021 Stephen Ruiz Ltd.
+- License: [MIT](licenses/Perfect-Freehand-MIT.txt).
+- Bundled code: `js/vendor/perfect-freehand.js`.
+
+`scripts/vendor-freehand.py` verifies the archive and wraps the published CommonJS
+bundle for classic-script loading. The algorithm is unmodified; its unused source-map
+comment is omitted. The app supplies measured or velocity-derived pressure and
+renders the resulting outlines as filled SVG paths. No runtime network access or
+package installation is needed.

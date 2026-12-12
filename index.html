@@ -40,7 +40,7 @@
       </div>
     </details>
     <section class="practice" aria-label="Handwriting practice">
-      <div class="practice-meta"><span id="question">Kana 1 of 46</span><span id="completed">0 completed</span></div>
+      <div class="practice-meta"><span id="question">Kana 1 of 46</span></div>
       <div class="prompt">
         <p id="promptLabel">Write in hiragana</p>
         <h2 id="romaji">a</h2>
@@ -83,21 +83,22 @@
         </figure>
       </div>
     </section>
-    <p class="help" id="drawingHelp">Draw with a mouse, finger or pen. Close enough counts.</p>
+    <p class="help" id="drawingHelp">Draw, check the guide, and move on at your own pace.</p>
     <noscript><p>Enable JavaScript to draw and practice kana. Everything runs on your device.</p></noscript>
   </main>
   <footer id="about">
-    <p class="implementation-note">Built with HTML, CSS and JavaScript. Drawing checks run on your device, using KanjiVG stroke guides.</p>
+    <p class="implementation-note">A small JavaScript practice tool with KanjiVG guides and pressure-sensitive brush ink. No scores or drawing history.</p>
     <p class="storage-note" id="storageWarning" hidden>Your choices can’t be saved in this browser. You can still practice.</p>
     <details>
       <summary>About &amp; keyboard shortcuts</summary>
       <div class="about-content">
-        <p>H: hint · U: undo · C: clear · N: skip · K: check.</p>
+        <p>H: hint · U: undo · C: clear · N: next · K: check / next.</p>
         <p>Start with the 46 basics. Add voiced forms, combinations or small kana in Options. “Basics first” practices every selected form, with basics first. “One per kana” picks one form from each base family: ka or ga, ki or gi or kya, never all of them. Basic forms are favored.</p>
-        <p>Check allows variation in shape, size and position, and checks that strokes start roughly at the numbered dots in order. An accidental lift midway through a stroke is fine—continue nearby. Keep drawing after any check, or skip anytime. The hint stays on until you hide it.</p>
-        <p>This is a practice aid and may miss valid handwriting. The detached handwriting forms of き and さ are used.</p>
+        <p>Check reveals the guide and offers a light hint about each stroke’s starting direction. Position, size and the finished shape are yours to judge. Choose Next whenever you’re ready. Drawings aren’t scored or saved.</p>
+        <p>Brush thickness follows pressure when available, or drawing speed otherwise. The detached handwriting forms of き and さ are used.</p>
         <p>Everything runs offline. Your practice and hint choices are saved on this device when browser storage is available.</p>
         <p>The overlay uses original <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noreferrer">KanjiVG</a> stroke paths, © Ulrich Apel and contributors, under <a href="licenses/KanjiVG-CC-BY-SA-3.0.html">CC BY-SA 3.0</a>. Reference drawings use Japanese kana from <a href="https://github.com/parsimonhi/animCJK" target="_blank" rel="noreferrer">AnimCJK</a>, © FM-SH, under <a href="licenses/AnimCJK-LGPL-3.0.txt">LGPL 3.0 or later</a>, and <a href="https://github.com/fontworks-fonts/Klee" target="_blank" rel="noreferrer">Klee One</a> by Fontworks Inc., under the <a href="licenses/Klee-One-OFL.txt">SIL Open Font License 1.1</a>.</p>
+        <p>Brush rendering uses <a href="https://github.com/steveruizok/perfect-freehand" target="_blank" rel="noreferrer">Perfect Freehand</a>, © Stephen Ruiz Ltd, under the <a href="licenses/Perfect-Freehand-MIT.txt">MIT license</a>.</p>
       </div>
     </details>
   </footer>
@@ -107,6 +108,7 @@
   <script defer src="js/kana.js"></script>
   <script defer src="js/practice.js"></script>
   <script defer src="js/stroke-matcher.js"></script>
+  <script defer src="js/vendor/perfect-freehand.js"></script>
   <script defer src="js/drawing.js"></script>
   <script defer src="js/app.js"></script>
 </body>

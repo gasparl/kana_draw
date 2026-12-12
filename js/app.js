@@ -4,7 +4,7 @@
   const { getTemplate, el, svgPath, refPath, renderReference } = KanaDraw.kana;
   const { checkDrawing } = KanaDraw.matcher;
   const { normalizePreferences, selectPool, buildDeck } = KanaDraw.practice;
-  const { smoothPath, createInput } = KanaDraw.drawing;
+  const { inkPath, createInput } = KanaDraw.drawing;
   const $ = id => document.getElementById(id);
   const STORAGE_KEY = 'kanaDrawOffline.v2';
   let storageOK = true;
@@ -23,20 +23,20 @@
   const preferences = normalizePreferences(saved);
   let deck = [], index = 0, current, template;
   let strokes = [], drawing = null;
-  const completed = new Set();
+  let reviewed = false, reviewHint = false, reviewMessage = '';
+  const hintVisible = () => preferences.hint || reviewHint;
   const board = $('board');
   const input = createInput(board, {
     canStart: () => !!template,
     onStart: points => {
-      completed.delete(current.id);
+      reviewed = false;
       drawing = points;
       message('Keep drawing, or check when you’re ready.');
       renderBoard();
       renderControls();
     },
     onPaint: points => {
-      $('live')?.setAttribute('d', smoothPath(points));
-      if (points.length > 1) $('liveDot')?.remove();
+      $('live')?.setAttribute('d', inkPath(points, false));
     },
     onEnd: points => {
       drawing = null;
@@ -58,11 +58,9 @@
     } catch (_) { storageOK = false; }
     $('storageWarning').hidden = storageOK;
   }
-  function isComplete() { return completed.has(current.id); }
   function newRound() {
     deck = buildDeck(preferences);
     index = 0;
-    completed.clear();
     document.querySelectorAll('#scriptChoices button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.script === preferences.script)));
     document.querySelectorAll('[name="forms"]').forEach(checkbox => { checkbox.checked = preferences.forms.includes(checkbox.value); });
     document.querySelectorAll('#orderChoices button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.order === preferences.order)));
@@ -85,6 +83,9 @@
     current = deck[index];
     template = getTemplate(current);
     strokes = [];
+    reviewed = false;
+    reviewHint = false;
+    reviewMessage = '';
     const script = current.script === 'h' ? 'hiragana' : 'katakana';
     $('question').textContent = `Kana ${index + 1} of ${deck.length}`;
     $('promptLabel').textContent = `Write in ${script}`;
@@ -107,7 +108,7 @@
     renderBoard();
     renderControls();
     renderReferences();
-    message(preferences.hint ? 'Start near each numbered dot, in order.' : 'Draw freely. Check when you’re ready, or skip anytime.');
+    message(hintVisible() ? 'Follow the numbered strokes at your own pace.' : 'Draw freely. Check when you’re ready, or skip anytime.');
   }
   function message(text, kind = '') {
     $('feedback').textContent = text;
@@ -125,7 +126,7 @@
     const guides = $('guides'), ink = $('userInk');
     guides.replaceChildren();
     ink.replaceChildren();
-    if (preferences.hint) {
+    if (hintVisible()) {
       const outlines = el('g', { class: 'guide-outlines' }, guides);
       template.strokes.forEach(stroke => refPath(outlines, stroke, 'guide'));
       const labels = [];
@@ -142,48 +143,47 @@
         label.textContent = i + 1;
       });
     }
-    for (const points of strokes) {
-      svgPath(ink, smoothPath(points), 'ink');
-      if (points.length === 1) el('circle', { cx: points[0].x, cy: points[0].y, r: 1.25, fill: 'var(--ink)' }, ink);
-    }
+    for (const points of strokes) svgPath(ink, inkPath(points), 'ink');
     if (drawing) {
-      const path = svgPath(ink, smoothPath(drawing), 'ink');
+      const path = svgPath(ink, inkPath(drawing, false), 'ink');
       path.id = 'live';
-      if (drawing.length === 1) el('circle', { cx: drawing[0].x, cy: drawing[0].y, r: 1.25, fill: 'var(--ink)', id: 'liveDot' }, ink);
     }
   }
   function renderControls() {
     $('strokeCount').textContent = `${strokes.length} stroke${strokes.length === 1 ? '' : 's'} drawn`;
-    $('completed').textContent = `${completed.size} completed`;
-    $('hint').setAttribute('aria-pressed', String(preferences.hint));
-    $('hintLabel').textContent = preferences.hint ? 'Hide hint' : 'Show hint';
+    $('hint').setAttribute('aria-pressed', String(hintVisible()));
+    $('hintLabel').textContent = hintVisible() ? 'Hide hint' : 'Show hint';
     $('undo').disabled = strokes.length === 0 && !drawing;
     $('clear').disabled = strokes.length === 0 && !drawing;
-    $('check').disabled = strokes.length === 0 || !!drawing;
+    $('check').disabled = !reviewed && (strokes.length === 0 || !!drawing);
+    $('check').textContent = reviewed ? 'Next' : 'Check';
+    $('check').title = reviewed ? 'Move to the next kana (N or K)' : 'Show the guide and review (K)';
+    $('next').hidden = reviewed;
+    document.querySelector('.actions').classList.toggle('reviewed', reviewed);
   }
   function renderReferences() {
-    $('handwritingReferences').hidden = !preferences.hint;
-    if (!preferences.hint) return;
+    $('handwritingReferences').hidden = !hintVisible();
+    if (!hintVisible()) return;
     renderReference($('animcjkReference'), current, 'animcjk');
     renderReference($('kleeReference'), current, 'klee');
   }
   function check() {
+    if (reviewed) { next(); return; }
     if (!strokes.length || drawing) return;
     const result = checkDrawing(strokes, template);
-    if (result.ok) {
-      completed.add(current.id);
-      message('Nice work. You can move on whenever you’re ready.', 'success');
-    } else {
-      completed.delete(current.id);
-      message(result.why, 'retry');
-    }
+    reviewed = true;
+    reviewHint = true;
+    reviewMessage = result.why ? `OK. ${result.why}` : 'OK. Compare your drawing with the guide.';
+    message(reviewMessage);
+    renderBoard();
     renderControls();
+    renderReferences();
   }
   function undo() {
     if (drawing) releasePointer();
     else if (strokes.length) strokes.pop();
     else return;
-    completed.delete(current.id);
+    reviewed = false;
     renderBoard();
     renderControls();
     message('Stroke removed. Give it another try.');
@@ -191,19 +191,20 @@
   function clear() {
     releasePointer();
     strokes = [];
-    completed.delete(current.id);
+    reviewed = false;
     renderBoard();
     renderControls();
     message('A fresh start. Draw whenever you’re ready.');
   }
   function toggleHint() {
-    preferences.hint = !preferences.hint;
+    preferences.hint = !hintVisible();
+    reviewHint = false;
     savePreferences();
     renderBoard();
     renderControls();
     renderReferences();
-    if (isComplete()) message('Nice work. You can move on whenever you’re ready.', 'success');
-    else message(preferences.hint ? 'Start near each numbered dot, in order.' : 'Hint hidden. Keep drawing at your own pace.');
+    if (reviewed) message(reviewMessage);
+    else message(hintVisible() ? 'Follow the numbered strokes at your own pace.' : 'Hint hidden. Keep drawing at your own pace.');
   }
   function next() {
     if (index === deck.length - 1) newRound();

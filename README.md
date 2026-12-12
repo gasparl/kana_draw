@@ -12,22 +12,19 @@ Voiced combinations require both Voiced and Combinations to be selected.
   a basic or enabled variant. You get ka or ga, never both; ki, gi, kya, etc.
   also share one family. Basic forms are favored. Rounds have 46 prompts per script.
 
-Draw freely, then press **Check** whenever you want feedback—even after the first
-stroke. **Skip** is always available. Nothing is graded automatically or erased
-after a check. You can continue drawing, undo, or clear after any result.
-The checker compares whole-drawing geometry with tolerance for size and position,
-then checks that each stroke starts near its numbered dot in the expected order.
-It uses the same alignment for the entire drawing, with generous start tolerances
-and smaller tolerances for short accents. Accidental lifts can split a stroke into
-consecutive pieces if they continue nearby; retracing the current stroke is also
-allowed. A completed silhouette alone does not
-pass when its strokes start at the wrong ends or are drawn in the wrong order.
-It is a forgiving practice aid, not a general handwriting recognizer.
+Draw freely, then press **Check** whenever you want to compare—even after the
+first stroke. It reveals the numbered guide and handwriting references, says **OK**,
+and changes the main button to **Next**. A broad initial-direction check may add
+one gentle suggestion. Position, scale, later curves, stroke count, and the final
+shape are yours to judge. Every review allows Next; there are no scores or saved
+attempts. **Skip** is available before checking. Drawing, Undo, and Clear remain
+available after reviewing.
 
-**Show hint** reveals the KanjiVG overlay, a numbered start marker for every
-stroke, and two handwriting references below the practice area. The choice persists
-across prompts and browser visits. Shortcuts: **H** hint, **U** undo, **C** clear,
-**N** skip, **K** check.
+**Show hint** can reveal the guide anytime. A manually chosen hint preference
+persists across prompts; an automatic reveal during Check applies only to the
+current prompt. Only practice preferences are stored locally, never drawings or
+review results. Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
+**K** check / next.
 
 ## Files
 
@@ -35,9 +32,10 @@ across prompts and browser visits. Shortcuts: **H** hint, **U** undo, **C** clea
 - `styles.css`: responsive layout and light/dark themes.
 - `js/app.js`: practice state, preferences, and UI updates.
 - `js/practice.js`: basic/optional form selection and one-per-family rounds.
-- `js/drawing.js`: pointer lifecycle, raw samples, and smooth display paths.
+- `js/drawing.js`: pointer lifecycle, pressure/timing samples, and brush rendering.
+- `js/vendor/perfect-freehand.js`: locally bundled MIT-licensed stroke outlines.
 - `js/kana.js`: kana inventory, template composition, and reference rendering.
-- `js/stroke-matcher.js`: whole-drawing geometry checks, independent of the UI.
+- `js/stroke-matcher.js`: advisory initial-direction comparisons, independent of the UI.
 - `js/*-data.js`: bundled drawings from three published sources.
 - `scripts/build-handwriting.py`: reproducible data extraction from pinned revisions.
 - `licenses/` and `THIRD_PARTY.md`: source credits, transformations, and licenses.
@@ -45,11 +43,11 @@ across prompts and browser visits. Shortcuts: **H** hint, **U** undo, **C** clea
 
 Scripts are scoped and loaded with `defer` in dependency order. Classic scripts
 and static data intentionally support opening `index.html` directly with `file://`;
-there are no module imports, runtime fetches, external fonts, or package dependencies.
+there are no module imports, runtime fetches, external fonts, or installation requirements.
 
 ## Handwriting sources
 
-The overlay and checker use original KanjiVG stroke paths, including native small
+The overlay and direction hints use original KanjiVG stroke paths, including native small
 and voiced glyphs. AnimCJK supplies a second regular-script rendering. Klee One
 supplies a pen-style typeface rendering. These styles are identified separately;
 the Klee One examples are not presented as a stroke-order authority.
@@ -62,16 +60,33 @@ See [THIRD_PARTY.md](THIRD_PARTY.md) for exact revisions and licenses.
 
 ## Touch input
 
-The board uses Pointer Events with pointer capture, optional coalesced samples,
-and one display update per animation frame. Midpoint curves smooth the displayed
-ink while preserving sharp turns and the final fingertip position. Checking uses
-the raw coordinates. Additional fingers are ignored; cancellation, viewport changes,
-and lost capture discard only the unfinished gesture. Browser scrolling remains
-available outside the board, and mobile controls have large touch targets.
+The board uses Pointer Events with pointer capture, coalesced samples when
+available, and one display update per animation frame. Ink is a filled,
+variable-width outline from **Perfect Freehand 1.2.3**, bundled locally under MIT.
+A slightly thicker body and short tapered finish give it a brush-pen feel.
 
-Relevant platform documentation: [coalesced pointer events](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents),
-[touch-action](https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action),
+Real pen/touch pressure controls thickness when supplied by the device. For
+hardware reporting fixed pressure, timestamp-based speed provides a smooth
+fallback: slower movement is a little thicker, faster movement thinner. Pressure
+changes are filtered gently; smoothing affects the display only. Initial-direction
+hints still use the raw coordinates. Release pressure does not abruptly collapse
+the entire stroke, and the live tip follows the pointer without prediction.
+
+Additional fingers are ignored. Cancellation, viewport changes and lost capture
+discard only the unfinished gesture. Browser scrolling remains available outside
+the board, and mobile controls have large touch targets.
+
+Precedents and platform documentation:
+[Perfect Freehand](https://github.com/steveruizok/perfect-freehand),
+[PointerEvent pressure](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/pressure),
+[coalesced pointer events](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents),
 and [requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame).
+
+To regenerate the vendored renderer from its pinned, SHA-512-verified npm release:
+
+```sh
+python3 scripts/vendor-freehand.py
+```
 
 To regenerate the reference data, use Python 3 with `fonttools` installed and run:
 

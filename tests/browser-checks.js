@@ -1,7 +1,6 @@
 // Executed inside the real page by browser.py. Exercises public UI and pure geometry.
 (() => {
   const { ALL, getTemplate } = KanaDraw.kana;
-  const { checkDrawing } = KanaDraw.matcher;
   const $ = id => document.getElementById(id);
   const board = $('board');
   let checks = 0;
@@ -29,7 +28,7 @@
     points.slice(1, -1).forEach(point => pointEvent('pointermove', point));
     pointEvent('pointerup', points[points.length - 1]);
   }
-  const complete = () => $('feedback').textContent.startsWith('Nice work.');
+  const reviewed = () => $('check').textContent === 'Next' && $('feedback').textContent.startsWith('OK.');
   check(ALL.length === 230, 'Full inventory contains 230 practice items');
   check(new Set(ALL.map(candidate => candidate.id)).size === 230, 'No duplicate kana IDs');
   const glyphs = new Set(ALL.flatMap(candidate => [...candidate.char]));
@@ -85,61 +84,6 @@
   document.querySelector('[data-order="basics-first"]').click();
   choose('both');
   check($('question').textContent.endsWith('of 230'), 'All options retain access to all 230 items');
-  let drawingComparisons = 0;
-  for (const candidate of ALL) {
-    const template = getTemplate(candidate);
-    const strokes = template.strokes.map(stroke => stroke.points);
-    check(checkDrawing(strokes, template).ok, `Exact drawing: ${candidate.id}`);
-    check(!checkDrawing(strokes.map(points => [...points].reverse()), template).ok, `Wrong stroke starts rejected: ${candidate.id}`);
-    for (let i = 0; i < strokes.length - 1; i++) {
-      const swapped = [...strokes];
-      [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
-      check(!checkDrawing(swapped, template).ok, `Swapped strokes ${i + 1}/${i + 2} rejected: ${candidate.id}`);
-    }
-    const roughStarts = strokes.map((points, index) => points.map((point, i) => {
-      const fade = Math.max(0, 1 - i / Math.max(4, points.length * .2));
-      const offset = template.strokes[index].len < 24 ? 2 : 5;
-      return { x: point.x + offset * fade, y: point.y - offset * .5 * fade };
-    }));
-    check(checkDrawing(roughStarts, template).ok, `Rough starts remain accepted: ${candidate.id}`);
-    const split = strokes.flatMap(points => {
-      const middle = Math.floor(points.length / 2);
-      return [points.slice(0, middle + 1), points.slice(middle)];
-    });
-    check(checkDrawing(split, template).ok, `Split strokes: ${candidate.id}`);
-    check(checkDrawing([strokes[0], ...strokes], template).ok, `Retracing the current stroke is accepted: ${candidate.id}`);
-    for (const scale of [.65, 1.35]) {
-      const varied = strokes.map(points => points.map((p, i) => ({
-        x: template.w / 2 + (p.x - template.w / 2) * scale + 7 + .7 * Math.sin(i),
-        y: 54.5 + (p.y - 54.5) * scale + 5 + .7 * Math.cos(i)
-      })));
-      check(checkDrawing(varied, template).ok, `Size, offset and wobble: ${candidate.id}, scale ${scale}`);
-      drawingComparisons++;
-    }
-    if (candidate.type === 'voiced') {
-      check(!checkDrawing(strokes.slice(0, -1), template).ok, `Missing accent rejected: ${candidate.id}`);
-    }
-    if (candidate.type === 'yoon') {
-      const firstCount = KanaDraw.kanjivg[candidate.char[0]].length;
-      check(!checkDrawing(strokes.slice(0, firstCount), template).ok, `Missing second kana rejected: ${candidate.id}`);
-    }
-  }
-  const horizontal = { strokes: [{ points: [{ x: 20, y: 55 }, { x: 90, y: 55 }], len: 70 }] };
-  check(!checkDrawing([[{ x: 55, y: 55 }, { x: 55.5, y: 55.5 }]], horizontal).ok, 'Taps rejected');
-  check(!checkDrawing([[{ x: 55, y: 20 }, { x: 55, y: 90 }]], horizontal).ok, 'Unrelated perpendicular line rejected');
-  const loop = Array.from({ length: 65 }, (_, i) => ({ x: 55 + 25 * Math.cos(i * Math.PI / 32), y: 55 + 25 * Math.sin(i * Math.PI / 32) }));
-  check(!checkDrawing([loop], horizontal).ok, 'Loop cannot substitute for a line');
-  check(checkDrawing([[{x:20,y:55},{x:55,y:55},{x:90,y:55}]], horizontal).ok, 'Joined line parts accepted');
-  check(!checkDrawing([[{x:55,y:55},{x:90,y:55},{x:20,y:55},{x:55,y:55}]], horizontal).ok, 'Complete line started in the middle is rejected');
-  check(!checkDrawing([[{x:20,y:55},{x:22,y:55}],[{x:90,y:55},{x:22,y:55}]], horizontal).ok, 'Small initial mark cannot disguise a reversed stroke');
-  check(checkDrawing([[{x:20,y:55},{x:55,y:55}],[{x:57,y:57},{x:90,y:55}]], horizontal).ok, 'Accidental lift with a slightly displaced continuation is accepted');
-  check(checkDrawing([[{x:20,y:55},{x:20.1,y:55}],[{x:20,y:55},{x:90,y:55}]], horizontal).ok, 'Negligible tap does not shift stroke order');
-  for (const [drawn, requested] of [['か','が'], ['は','ぱ'], ['シ','ツ'], ['ソ','ン'], ['ろ','る']]) {
-    const from = getTemplate(ALL.find(kana => kana.char === drawn));
-    const to = getTemplate(ALL.find(kana => kana.char === requested));
-    check(!checkDrawing(from.strokes.map(stroke => stroke.points), to).ok, `Confusable ${drawn} cannot substitute for ${requested}`);
-  }
-
   if (!hintVisible()) $('hint').click();
   check(!$('handwritingReferences').hidden, 'Hint reveals reference cards');
   check(!board.contains($('handwritingReferences')), 'Alternative examples are outside the drawing surface');
@@ -170,63 +114,62 @@
       check(bounds.x >= -.1 && bounds.y >= -.1 && bounds.x + bounds.width <= viewBox.width + .1 && bounds.y + bounds.height <= viewBox.height + .1, `No clipped ${source} strokes: ${candidate.id}`);
     }
     for (const reference of template.strokes) draw(reference.points);
-    check(!complete() && !$('check').disabled && !$('next').disabled, `Drawing never auto-completes: ${candidate.id}`);
+    check(!reviewed() && !$('check').disabled && !$('next').disabled, `Drawing never auto-completes: ${candidate.id}`);
     $('check').click();
-    check(complete(), `Check correctly ordered strokes: ${candidate.id}`);
+    check(reviewed() && !$('check').disabled && $('next').hidden, `Check becomes Next: ${candidate.id}`);
     check(!$('hint').disabled, `Hint available after completing ${candidate.id}`);
-    $('next').click();
+    $('check').click();
     check(hintVisible() && !$('handwritingReferences').hidden, 'Hint and examples persist after next');
   }
   check($('question').textContent === 'Kana 1 of 230', 'End of deck starts a new round');
-  check($('completed').textContent === '0 completed', 'Round count resets');
+  check(!$('completed'), 'No completion score is recorded or displayed');
   choose('h');
   for (let i = 0; board.dataset.kana !== 'h-あ' && i < 115; i++) $('next').click();
   const template = getTemplate(item());
   pointEvent('pointerdown', template.strokes[0].start);
   pointEvent('pointercancel', template.strokes[0].start);
   check($('userInk').children.length === 0, 'Pointer cancellation removes unfinished stroke');
+  if (hintVisible()) $('hint').click();
   draw(template.strokes[0].points);
   check(!$('check').disabled, 'Check available after the first stroke');
   const ink = $('userInk').innerHTML;
   $('check').click();
-  check(!complete() && $('userInk').innerHTML === ink, 'Early check retains incomplete drawing');
+  check(reviewed() && $('userInk').innerHTML === ink, 'Early review retains the drawing and enables Next');
+  check(hintVisible() && !$('handwritingReferences').hidden, 'Check always reveals the full guide and examples');
+  check(JSON.parse(localStorage.getItem('kanaDrawOffline.v2')).hint === false, 'Automatic reveal does not change saved hint preference');
   $('hint').click();
-  check($('handwritingReferences').hidden && !$('guides').children.length, 'Hide hint hides overlay and references together');
-  check($('userInk').innerHTML === ink, 'Hint toggle preserves drawing');
-  $('hint').click();
+  check($('handwritingReferences').hidden && !$('guides').children.length, 'Hint can still be hidden after review');
+  check($('userInk').innerHTML === ink && reviewed(), 'Hint toggle preserves the drawing and Next');
   $('undo').click();
-  check($('userInk').children.length === 0, 'Undo removes last stroke');
-  for (const reference of [template.strokes[1], template.strokes[0], template.strokes[2]]) draw(reference.points);
-  const wrongOrderInk = $('userInk').innerHTML;
+  check(!$('userInk').children.length && $('check').disabled && !$('next').hidden, 'Undo restores Check and Skip');
+  const start = template.strokes[0].start;
+  draw([start, {x:start.x - 20, y:start.y}]);
+  for (const reference of template.strokes.slice(1)) draw(reference.points);
+  const beforeReview = $('userInk').innerHTML;
   $('check').click();
-  check(!complete() && $('feedback').textContent.includes('stroke 1'), 'Check identifies the first stroke with incorrect order');
-  check($('userInk').innerHTML === wrongOrderInk && !$('next').disabled && !$('check').disabled, 'Order feedback preserves drawing, Check and Skip');
-  $('clear').click();
-  for (const reference of template.strokes) draw(reference.points);
-  check(!complete(), 'Normal stroke order also waits for Check');
-  $('check').click();
-  check(complete(), 'Check accepts complete kana');
+  check(reviewed() && $('feedback').textContent.includes('Stroke 1 usually starts'), 'Direction hint is advisory and still enables Next');
+  check($('userInk').innerHTML === beforeReview && !$('check').disabled, 'Directional feedback leaves all ink editable');
   draw([{x:5,y:5},{x:100,y:100}]);
-  check(!complete() && $('userInk').querySelectorAll('path').length === 4, 'Further drawing allowed after success and invalidates result');
+  check(!reviewed() && $('check').textContent === 'Check' && $('userInk').querySelectorAll('path').length === 4, 'Drawing after review restores Check');
   $('undo').click();
   $('check').click();
-  check(complete(), 'Undo restores geometry for another check');
-  $('hint').click();
-  check(complete() && !$('hint').disabled, 'Hint remains usable after completion');
-  $('undo').click();
-  check(!complete() && $('strokeCount').textContent === '2 strokes drawn', 'Undo after completion reopens drawing');
+  check(reviewed(), 'Review works again after an edit');
   $('clear').click();
-  check($('userInk').children.length === 0 && $('undo').disabled && $('clear').disabled, 'Clear resets drawing and controls');
+  check(!$('userInk').children.length && $('undo').disabled && $('clear').disabled && $('check').disabled, 'Clear resets drawing and controls');
   draw([{ x: 10, y: 10 }, { x: 10.1, y: 10.1 }]);
   $('check').click();
-  check(!complete() && $('strokeCount').textContent === '1 stroke drawn', 'Tap is retained but does not complete the kana');
-  $('undo').click();
-  check($('userInk').children.length === 0, 'Undo removes rejected stroke');
+  check(reviewed() && $('strokeCount').textContent === '1 stroke drawn', 'Even a tiny mark can be reviewed and moved past');
+  const previous = board.dataset.kana;
+  $('check').click();
+  check(board.dataset.kana !== previous && $('check').disabled && $('check').textContent === 'Check', 'Next advances and resets the primary action');
+  check(!hintVisible() && $('handwritingReferences').hidden, 'Automatic review guide does not reveal the next answer');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true }));
   check(hintVisible(), 'Keyboard hint shortcut');
   choose('k');
-  check(hintVisible() && !$('handwritingReferences').hidden, 'Script switching preserves hint preference');
+  check(hintVisible() && !$('handwritingReferences').hidden, 'Script switching preserves manual hint preference');
   check($('promptLabel').textContent.includes('katakana'), 'Prompt distinguishes script');
+  const saved = JSON.parse(localStorage.getItem('kanaDrawOffline.v2'));
+  check(Object.keys(saved).sort().join() === 'forms,hint,order,script', 'Only practice preferences are stored');
   choose('h');
-  return { checks, glyphs: glyphs.size, templates: ALL.length, variedDrawingComparisons: drawingComparisons, drawnCharacters: visited.size };
+  return { checks, glyphs: glyphs.size, templates: ALL.length, reviewedCharacters: visited.size };
 })()
