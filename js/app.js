@@ -88,7 +88,7 @@
     reviewMessage = '';
     const script = current.script === 'h' ? 'hiragana' : 'katakana';
     $('question').textContent = `Kana ${index + 1} of ${deck.length}`;
-    $('promptLabel').textContent = `Write in ${script}`;
+    $('promptScript').textContent = script;
     const pronunciation = current.hira === 'ぢ' ? 'ji' : current.hira === 'づ' ? 'zu' : current.roma;
     $('romaji').textContent = pronunciation;
     let detail = `${template.strokes.length} stroke${template.strokes.length === 1 ? '' : 's'}`;
@@ -173,7 +173,8 @@
     const result = checkDrawing(strokes, template);
     reviewed = true;
     reviewHint = true;
-    reviewMessage = result.why ? `OK. ${result.why}` : 'OK. Compare your drawing with the guide.';
+    // Advice and uncertain results must never be prefixed with approval.
+    reviewMessage = result.why || 'Starting directions look OK. Compare the shape with the guide.';
     message(reviewMessage);
     renderBoard();
     renderControls();

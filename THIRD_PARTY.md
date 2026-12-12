@@ -1,5 +1,8 @@
 # Handwriting sources and licenses
 
+The original application code is covered by the [project MIT License](LICENSE).
+The bundled third-party code and handwriting assets below retain their respective licenses.
+
 All practice drawings are bundled locally. No source website, font service, or
 network connection is required during practice. The app contains 164 individual
 glyphs per source, composed into 230 practice items.

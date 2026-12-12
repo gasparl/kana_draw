@@ -4,6 +4,7 @@
 import asyncio
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -120,15 +121,20 @@ async def run(browser):
                 await evaluate("for (let i=0; document.querySelector('#board').dataset.kana!=='h-く' && i<115; i++) document.querySelector('#next').click(); document.querySelector('#board').scrollIntoView({block:'center'});")
                 await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
                 points = await evaluate("(() => { const board=document.querySelector('#board'); const item=KanaDraw.kana.ALL.find(item=>item.id===board.dataset.kana); return KanaDraw.kana.getTemplate(item).strokes[0].points.map(point=>{const p=new DOMPoint(point.x,point.y).matrixTransform(board.getScreenCTM());return {x:p.x,y:p.y};}); })()")
+                await evaluate("window.touchSamples=[]; window.recordTouch=e=>touchSamples.push({pressure:e.pressure,width:e.width,height:e.height}); document.querySelector('#board').addEventListener('pointermove',recordTouch);")
                 for i, point in enumerate(points):
-                    await cdp('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{**point, 'id': 1, 'radiusX': 1, 'radiusY': 1, 'force': .5}]})
+                    # Android-style fixed pressure with a changing finger contact.
+                    radius = 4 + 3 * math.sin(math.pi * i / (len(points) - 1))
+                    await cdp('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{**point, 'id': 1, 'radiusX': radius, 'radiusY': radius, 'force': 1}]})
                 await cdp('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-                assert await evaluate("!document.querySelector('#check').disabled && !document.querySelector('#feedback').textContent.startsWith('OK.')"), 'Touch drawing must wait for Check'
+                assert await evaluate("touchSamples.length>1 && touchSamples.every(p=>p.pressure===1) && Math.max(...touchSamples.map(p=>p.width))-Math.min(...touchSamples.map(p=>p.width))>1"), 'Native touch must exercise fixed pressure and variable contact geometry'
+                await evaluate("document.querySelector('#board').removeEventListener('pointermove',recordTouch); delete window.recordTouch; delete window.touchSamples;")
+                assert await evaluate("!document.querySelector('#check').disabled && document.querySelector('#check').textContent==='Check'"), 'Touch drawing must wait for Check'
                 await evaluate("document.querySelector('#check').click()")
-                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('OK.')"), 'Native touch drawing failed'
+                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Starting directions look OK.')"), 'Native touch drawing failed'
                 assert await evaluate("(() => {const button=document.querySelector('#check'), box=button.getBoundingClientRect();return button.textContent==='Next' && !button.disabled && box.width>=44 && box.height>=44;})()"), 'Next must remain a large touch target after review'
                 await screenshot('kana-brush-review')
-                print('Native touch at 2× pixel density: passed', flush=True)
+                print('Native touch at 2× pixel density with fixed pressure and changing contact size: passed', flush=True)
 
                 # A pressure-varying pen example for visual review of all strokes.
                 await cdp('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-color-scheme', 'value': 'light'}]})
@@ -149,12 +155,16 @@ async def run(browser):
                 await evaluate("document.querySelector('[data-script=both]').click(); document.querySelector('[data-order=mixed]').click(); if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 await load()
                 assert await evaluate("document.querySelector('#question').textContent.endsWith('of 92') && !document.querySelector('#handwritingReferences').hidden && document.querySelectorAll('[name=forms]:checked').length === 3 && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed') === 'true'"), 'Saved script, forms, order and hint not restored'
+                await evaluate("document.querySelector('#basicsOnly').click()")
+                await load()
+                assert await evaluate("!document.querySelector('[name=forms]:checked') && document.querySelector('[data-order=basics-first]').getAttribute('aria-pressed') === 'true'"), 'Saved basics-only preferences must override defaults'
                 await evaluate("localStorage.removeItem('kanaDrawOffline.v2'); localStorage.setItem('kanaDrawOffline.v1', JSON.stringify({settings:{script:'k',types:[],rows:[]}}));")
                 await load()
-                assert await evaluate("document.querySelector('#question').textContent.endsWith('of 46') && document.querySelector('#promptLabel').textContent.includes('katakana') && !document.querySelector('[name=forms]:checked')"), 'Legacy preferences do not default to basics'
+                assert await evaluate("document.querySelector('#question').textContent.endsWith('of 46') && document.querySelector('#promptLabel').textContent.includes('katakana') && [...document.querySelectorAll('[name=forms]:checked')].map(input=>input.value).join()==='voiced,yoon' && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed')==='true'"), 'Legacy preferences must preserve the script and use new defaults for missing choices'
                 fixture = await cdp('Page.addScriptToEvaluateOnNewDocument', {'source': "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Unavailable', 'SecurityError'); } });"})
                 await load()
                 assert await evaluate("!document.querySelector('#storageWarning').hidden && !!document.querySelector('#board').dataset.kana"), 'Storage fallback failed'
+                assert await evaluate("[...document.querySelectorAll('[name=forms]:checked')].map(input=>input.value).join()==='voiced,yoon' && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed')==='true'"), 'New defaults must also work without storage'
                 await cdp('Page.removeScriptToEvaluateOnNewDocument', {'identifier': fixture['identifier']})
                 print('Reload, legacy preferences, unavailable storage: passed', flush=True)
                 assert not errors, errors

@@ -3,9 +3,12 @@
 Open **index.html** in a browser. No installation, build step, server, or internet
 connection is needed. Keep the HTML, CSS, JavaScript, and license folders together.
 
-Choose Hiragana, Katakana, or Both. Start with the 46 basic kana per script;
-Options can add 26 voiced forms, 10 small kana, and 33 standard yōon combinations.
-Voiced combinations require both Voiced and Combinations to be selected.
+Choose Hiragana, Katakana, or Both. **Voiced**, **Combinations**, and **One per kana**
+are enabled by default, giving 46 prompts per script with one form per base family.
+Options can select 26 voiced forms, 33 standard yōon combinations, and 10 small
+kana alongside the 46 basics. Small kana are off by default. Voiced combinations
+require both Voiced and Combinations to be selected. Saved choices take precedence
+over defaults; **Basics only** switches to practicing just the basic kana.
 
 - **Basics first** practices all selected forms, with the basic set first.
 - **One per kana** visits each base family once per round, randomly choosing
@@ -13,9 +16,11 @@ Voiced combinations require both Voiced and Combinations to be selected.
   also share one family. Basic forms are favored. Rounds have 46 prompts per script.
 
 Draw freely, then press **Check** whenever you want to compare—even after the
-first stroke. It reveals the numbered guide and handwriting references, says **OK**,
-and changes the main button to **Next**. A broad initial-direction check may add
-one gentle suggestion. Position, scale, later curves, stroke count, and the final
+first stroke. It reveals the numbered guide and handwriting references and changes
+the main button to **Next**. Clearly matching starts get “Starting directions look
+OK”; a wrong direction gets a suggestion without approval. Incomplete drawings,
+extra strokes, and unclear or tiny marks get neutral comparison feedback.
+Position, scale, later curves, stroke count, and the final
 shape are yours to judge. Every review allows Next; there are no scores or saved
 attempts. **Skip** is available before checking. Drawing, Undo, and Clear remain
 available after reviewing.
@@ -39,11 +44,21 @@ review results. Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
 - `js/*-data.js`: bundled drawings from three published sources.
 - `scripts/build-handwriting.py`: reproducible data extraction from pinned revisions.
 - `licenses/` and `THIRD_PARTY.md`: source credits, transformations, and licenses.
+- `LICENSE`: MIT license for the original application code.
 - `tests/`: browser checks for recognition, reference coverage, input, and persistence.
 
 Scripts are scoped and loaded with `defer` in dependency order. Classic scripts
 and static data intentionally support opening `index.html` directly with `file://`;
 there are no module imports, runtime fetches, external fonts, or installation requirements.
+
+## Version and license
+
+The release version is displayed beneath About in `index.html`. Update that number
+when preparing a new release.
+
+Original application code is licensed under the [MIT License](LICENSE),
+© 2026 Gaspar LUKACS. Bundled third-party code and handwriting assets retain their
+respective licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Handwriting sources
 
@@ -63,14 +78,23 @@ See [THIRD_PARTY.md](THIRD_PARTY.md) for exact revisions and licenses.
 The board uses Pointer Events with pointer capture, coalesced samples when
 available, and one display update per animation frame. Ink is a filled,
 variable-width outline from **Perfect Freehand 1.2.3**, bundled locally under MIT.
-A slightly thicker body and short tapered finish give it a brush-pen feel.
+A thin body and short tapered finish give it a light brush-pen feel. Body width is
+about 2 SVG units by default and stays below 3 even with firm pressure.
 
-Real pen/touch pressure controls thickness when supplied by the device. For
-hardware reporting fixed pressure, timestamp-based speed provides a smooth
-fallback: slower movement is a little thicker, faster movement thinner. Pressure
-changes are filtered gently; smoothing affects the display only. Initial-direction
-hints still use the raw coordinates. Release pressure does not abruptly collapse
-the entire stroke, and the live tip follows the pointer without prediction.
+Real pen/touch pressure controls thickness when supplied by the device. Constant
+finger pressure of 0, 0.5 or 1 is treated as uninformative: Android can report 1
+when pressure sensing is unavailable. Finger input then uses changes in contact
+diameter (`sqrt(width * height)`) relative to the initial contact, allowing 32 ms
+for the fingertip to settle. This is a bounded approximation, not a force sensor;
+absolute finger size does not determine line width. If neither signal is useful,
+drawing speed produces only a slight variation. No phone-specific settings are needed.
+
+Pressure changes are smoothed over time and affect only new ink. Coalesced samples
+retain force, contact geometry and timestamps, including stationary pressure
+changes. The processed dispatch event is not added twice. Release preserves the
+last active pressure and contact size. Smoothing affects the display only;
+initial-direction hints still use the raw coordinates, and the live tip follows
+the pointer without prediction.
 
 Additional fingers are ignored. Cancellation, viewport changes and lost capture
 discard only the unfinished gesture. Browser scrolling remains available outside
@@ -79,6 +103,8 @@ the board, and mobile controls have large touch targets.
 Precedents and platform documentation:
 [Perfect Freehand](https://github.com/steveruizok/perfect-freehand),
 [PointerEvent pressure](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/pressure),
+[Android touch-device pressure](https://source.android.com/docs/core/interaction/input/touch-devices#pressure-field),
+[Pointer Events contact geometry and coalescing](https://www.w3.org/TR/pointerevents3/),
 [coalesced pointer events](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents),
 and [requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame).
 

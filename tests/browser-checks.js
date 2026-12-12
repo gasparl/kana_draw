@@ -28,7 +28,8 @@
     points.slice(1, -1).forEach(point => pointEvent('pointermove', point));
     pointEvent('pointerup', points[points.length - 1]);
   }
-  const reviewed = () => $('check').textContent === 'Next' && $('feedback').textContent.startsWith('OK.');
+  const reviewed = () => $('check').textContent === 'Next' && !$('check').disabled && $('next').hidden;
+  const noApproval = () => !/\bOK\b/.test($('feedback').textContent);
   check(ALL.length === 230, 'Full inventory contains 230 practice items');
   check(new Set(ALL.map(candidate => candidate.id)).size === 230, 'No duplicate kana IDs');
   const glyphs = new Set(ALL.flatMap(candidate => [...candidate.char]));
@@ -38,11 +39,13 @@
   }
   for (const script of ['h', 'k', 'both']) {
     choose(script);
-    check($('question').textContent.endsWith(`of ${script === 'both' ? 92 : 46}`), `${script} defaults to basic kana`);
+    check($('question').textContent.endsWith(`of ${script === 'both' ? 92 : 46}`), `${script} defaults to one prompt per base family`);
     check(document.querySelectorAll('#scriptChoices [aria-pressed="true"]').length === 1, `${script} selected state`);
     check(script === 'both' || item().script === script, `${script} prompt matches selection`);
   }
-  check(!document.querySelector('[name="forms"]:checked'), 'Advanced forms are opt-in');
+  check([...document.querySelectorAll('[name="forms"]:checked')].map(input => input.value).join() === 'voiced,yoon', 'Voiced and combinations default on; small kana default off');
+  check(document.querySelector('[data-order="mixed"]').getAttribute('aria-pressed') === 'true', 'One per kana is the default order');
+  $('basicsOnly').click();
   choose('h');
   chooseForms(['voiced']);
   check($('question').textContent.endsWith('of 72'), 'Voiced option adds 26 forms');
@@ -55,7 +58,11 @@
 
   const { normalizePreferences, selectPool, buildDeck, familyOf } = KanaDraw.practice;
   const defaults = normalizePreferences({ script: 'invalid', forms: ['unknown'], order: 'invalid' });
-  check(defaults.script === 'h' && !defaults.forms.length && defaults.order === 'basics-first', 'Invalid preferences use basic defaults');
+  check(defaults.script === 'h' && !defaults.forms.length && defaults.order === 'mixed', 'Unknown forms are removed and invalid order uses the default');
+  const fresh = normalizePreferences();
+  check(fresh.forms.join() === 'voiced,yoon' && fresh.order === 'mixed', 'Missing preferences enable voiced, combinations and one per kana');
+  const basic = normalizePreferences({ forms: [], order: 'basics-first' });
+  check(!basic.forms.length && basic.order === 'basics-first', 'Explicit saved basics-only choices override the defaults');
   let seed = 42;
   const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
   for (let mask = 0; mask < 8; mask++) {
@@ -117,6 +124,7 @@
     check(!reviewed() && !$('check').disabled && !$('next').disabled, `Drawing never auto-completes: ${candidate.id}`);
     $('check').click();
     check(reviewed() && !$('check').disabled && $('next').hidden, `Check becomes Next: ${candidate.id}`);
+    check($('feedback').textContent === 'Starting directions look OK. Compare the shape with the guide.', `Canonical feedback describes only the checked directions: ${candidate.id}`);
     check(!$('hint').disabled, `Hint available after completing ${candidate.id}`);
     $('check').click();
     check(hintVisible() && !$('handwritingReferences').hidden, 'Hint and examples persist after next');
@@ -135,6 +143,7 @@
   const ink = $('userInk').innerHTML;
   $('check').click();
   check(reviewed() && $('userInk').innerHTML === ink, 'Early review retains the drawing and enables Next');
+  check(noApproval(), 'An unfinished drawing does not get approval');
   check(hintVisible() && !$('handwritingReferences').hidden, 'Check always reveals the full guide and examples');
   check(JSON.parse(localStorage.getItem('kanaDrawOffline.v2')).hint === false, 'Automatic reveal does not change saved hint preference');
   $('hint').click();
@@ -148,6 +157,7 @@
   const beforeReview = $('userInk').innerHTML;
   $('check').click();
   check(reviewed() && $('feedback').textContent.includes('Stroke 1 usually starts'), 'Direction hint is advisory and still enables Next');
+  check(noApproval(), 'An obviously wrong direction does not get approval');
   check($('userInk').innerHTML === beforeReview && !$('check').disabled, 'Directional feedback leaves all ink editable');
   draw([{x:5,y:5},{x:100,y:100}]);
   check(!reviewed() && $('check').textContent === 'Check' && $('userInk').querySelectorAll('path').length === 4, 'Drawing after review restores Check');
@@ -159,6 +169,17 @@
   draw([{ x: 10, y: 10 }, { x: 10.1, y: 10.1 }]);
   $('check').click();
   check(reviewed() && $('strokeCount').textContent === '1 stroke drawn', 'Even a tiny mark can be reviewed and moved past');
+  check(noApproval(), 'A tiny mark does not get approval');
+  $('clear').click();
+  for (let i = 0; i < template.strokes.length; i++) draw([{ x: 10 + i * 10, y: 10 }, { x: 10.1 + i * 10, y: 10.1 }]);
+  $('check').click();
+  check(reviewed() && noApproval(), 'Matching the stroke count with tiny marks does not get approval');
+  check(hintVisible() && !$('handwritingReferences').hidden, 'Unclear drawings still reveal the guide and examples');
+  $('clear').click();
+  for (const reference of template.strokes) draw(reference.points);
+  draw([{ x: 5, y: 5 }, { x: 100, y: 100 }]);
+  $('check').click();
+  check(reviewed() && noApproval(), 'Extra strokes get neutral feedback and allow Next');
   const previous = board.dataset.kana;
   $('check').click();
   check(board.dataset.kana !== previous && $('check').disabled && $('check').textContent === 'Check', 'Next advances and resets the primary action');

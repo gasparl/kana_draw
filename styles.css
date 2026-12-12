@@ -161,6 +161,7 @@ footer p { margin: 8px 0; }
 footer a { color: var(--accent); text-underline-offset: 3px; }
 .storage-note { text-align: center; }
 .implementation-note { text-align: center; line-height: 1.6; }
+.release-note { text-align: center; font-size: .8125rem; }
 [hidden] { display: none !important; }
 @media (max-width: 520px) {
   .site-header { min-height: 52px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
