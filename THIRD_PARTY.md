@@ -1,7 +1,9 @@
 # Handwriting sources and licenses
 
-The original application code is covered by the [project MIT License](LICENSE).
-The bundled third-party code and handwriting assets below retain their respective licenses.
+The original application code is covered by [PolyForm Noncommercial 1.0.0](LICENSE).
+The bundled third-party code, handwriting assets, and license documents below are
+excluded from that license and retain their respective licenses. The project's
+noncommercial restriction does not replace or add restrictions to those licenses.
 
 All practice drawings are bundled locally. No source website, font service, or
 network connection is required during practice. The app contains 164 individual

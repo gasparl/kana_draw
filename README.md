@@ -44,7 +44,7 @@ review results. Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
 - `js/*-data.js`: bundled drawings from three published sources.
 - `scripts/build-handwriting.py`: reproducible data extraction from pinned revisions.
 - `licenses/` and `THIRD_PARTY.md`: source credits, transformations, and licenses.
-- `LICENSE`: MIT license for the original application code.
+- `LICENSE`: PolyForm Noncommercial 1.0.0 for the original application code.
 - `tests/`: browser checks for recognition, reference coverage, input, and persistence.
 
 Scripts are scoped and loaded with `defer` in dependency order. Classic scripts
@@ -56,9 +56,22 @@ there are no module imports, runtime fetches, external fonts, or installation re
 The release version is displayed beneath About in `index.html`. Update that number
 when preparing a new release.
 
-Original application code is licensed under the [MIT License](LICENSE),
-© 2026 Gaspar LUKACS. Bundled third-party code and handwriting assets retain their
-respective licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
+Original application code is licensed under [PolyForm Noncommercial 1.0.0](LICENSE),
+© 2026 Gaspar LUKACS. It permits use, modification, and sharing for noncommercial
+purposes and the personal and institutional uses specified in the license.
+Commercial uses outside those permitted purposes require a separate license from
+the copyright holder. The full license governs; its
+[official text](https://polyformproject.org/licenses/noncommercial/1.0.0.txt)
+is included unchanged, alongside the author's required notice.
+
+This is source-available software. The commercial-use restriction means it does
+not meet the [Open Source Definition](https://opensource.org/osd).
+The change applies from version 1.0.5; any copies previously distributed under MIT
+retain their original permissions.
+
+Bundled third-party code, handwriting assets, and their license documents are
+excluded from the project license and retain their respective licenses;
+see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Handwriting sources
 
