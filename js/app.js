@@ -1,7 +1,7 @@
 // Practice state, input handling, and rendering.
 (() => {
   'use strict';
-  const VERSION = '1.0.12';
+  const VERSION = '1.0.13';
   const { getTemplate, el, svgPath, refPath, renderReference } = KanaDraw.kana;
   const { checkDrawing } = KanaDraw.matcher;
   const { normalizePreferences, buildDeck } = KanaDraw.practice;

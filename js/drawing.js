@@ -40,7 +40,10 @@
           // its first, tiny contact patch should not make the entire line bold.
           if (contactAge < 32) contactBase = contact;
         }
-        target = clamp(.4 + .4 * Math.log2(contact / contactBase), .15, .8);
+        // A modest change in finger contact should be visible without needing
+        // to double its diameter. Bound the response to the same light body
+        // and maximum width as measured pressure, even for large contact jumps.
+        target = clamp(.4 + 1.2 * Math.log2(contact / contactBase), .1, .9);
       } else target = i ? .46 - .16 * clamp(speed / .55, 0, 1) : .4;
       pressure = i ? pressure + (target - pressure) * (1 - Math.exp(-elapsed / 18)) : target;
       const previous = input.at(-1);

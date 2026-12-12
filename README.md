@@ -18,12 +18,21 @@ over defaults; **Basics only** switches to practicing just the basic kana.
 Draw freely, then press **Check** whenever you want to compare—even after the
 first stroke. It reveals the numbered guide and handwriting references and changes
 the main button to **Next**. “Count and directions look OK” requires the
-expected stroke count and roughly matching starting and ending directions for
-each stroke, in order. A mismatch or unclear mark gets a suggestion without
-approval. Wrong counts or directions appear in bold with an exclamation icon;
-Next remains available. Direction checks allow a generous 75-degree difference and average
-movement over the first and last 15% of each stroke to soften touch jitter.
-Position, scale, middle curves, and the final shape are yours to judge.
+expected stroke count, roughly matching starting and ending directions for
+each stroke in order, and no clearly reversed stroke-start positions. A mismatch
+or unclear mark gets a suggestion without approval. Wrong counts, directions or
+relative positions appear in bold with an exclamation icon; Next remains available.
+Direction checks allow an 85-degree difference and average movement over longer
+segments: the first 30%, and 65–95% of each stroke. Skipping the final 5% reduces
+the influence of small finishing hooks. Event spacing and drawing speed do not
+affect these arc-length windows.
+
+Position checks only compare pairs of starts that are clearly separated in the
+guide: at least 25% of the figure's extent along that axis. A warning requires
+a clear reversal of at least 18% in the drawing. Each axis extent is floored at
+half the larger dimension, so thin glyphs do not make small differences overly
+important. Nearby or level starts remain flexible. Whole-figure position and
+scale, middle curves, and the final shape are yours to judge.
 Every review allows Next; there are no scores or saved
 attempts. **Skip** is available before checking. Drawing, Undo, and Clear remain
 available after reviewing.
@@ -60,14 +69,13 @@ there are no module imports, runtime fetches, external fonts, or installation re
 
 The release version beneath About is set by the running app after initialization.
 CSS and JavaScript URLs include content fingerprints so a refreshed page loads
-the matching files, including on GitHub Pages. The v1.0.12 release retains the
-v1.0.5 brush implementation; it fixes the unversioned asset URLs that could mix
-old code with newer HTML and break Next or hide warning emphasis.
+the matching files, including on GitHub Pages. This prevents old code mixing
+with newer HTML and breaking Next or hiding warning emphasis.
 
 After editing application assets, prepare a release with:
 
 ```sh
-python3 scripts/release.py 1.0.12
+python3 scripts/release.py 1.0.13
 python3 scripts/release.py --check
 ```
 
@@ -78,7 +86,7 @@ the current release. Browser checks reject stale fingerprints.
 
 Commit the resulting files to `main` for the existing GitHub Pages deployment;
 no hosting configuration or build step is needed. After publication, reload the
-page. If the phone still shows an old version, open the site with `?v=1.0.12`
+page. If the phone still shows an old version, open the site with `?v=1.0.13`
 (use the new release number next time). **Reload app** beneath About provides
 the same link. Refreshing does not remove saved practice options.
 
@@ -133,6 +141,10 @@ diameter (`sqrt(width * height)`) relative to the initial contact, allowing 32 m
 for the fingertip to settle. This is a bounded approximation, not a force sensor;
 absolute finger size does not determine line width. If neither signal is useful,
 drawing speed produces only a slight variation. No phone-specific settings are needed.
+The contact response is deliberately sensitive to modest changes: after settling,
+10% more contact diameter gives about 14% more line width, and 20% gives about
+27%. Releasing contact narrows the line again; even large changes stay below
+3 SVG units. Actual response depends on the contact information the phone supplies.
 
 Pressure changes are smoothed over time and affect only new ink. Coalesced samples
 retain force, contact geometry and timestamps, including stationary pressure

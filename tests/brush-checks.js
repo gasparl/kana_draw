@@ -92,6 +92,46 @@
     `A larger touch contact widens ink when force is fixed: ${JSON.stringify(contactWidths)}`);
   check(Math.abs(contactWidths.light - contactWidths.released) < .1,
     'Reducing touch contact makes the line thin again');
+
+  // Finger contact usually changes modestly; a doubled diameter alone does
+  // not demonstrate a useful response on a phone.
+  function contactChange(ratio, samples = 100) {
+    return line({ pressure: 1, duration: 1000, samples, width: 8, height: 10 }).map((point, index) => {
+      const progress = index / samples;
+      const scale = progress >= .3 && progress < .65 ? ratio : 1;
+      return { ...point, width: point.width * scale, height: point.height * scale };
+    });
+  }
+  const modestContactWidths = {};
+  for (const ratio of [.9, 1.1, 1.2]) {
+    const outline = inkOutline(contactChange(ratio));
+    const resting = widthAt(outline, 15), changed = widthAt(outline, 50), released = widthAt(outline, 85);
+    modestContactWidths[ratio] = { resting, changed, released };
+    check(ratio < 1 ? changed < resting * .9 : changed > resting * (ratio === 1.1 ? 1.1 : 1.2),
+      `A ${Math.round((ratio - 1) * 100)}% contact change visibly changes finger ink: ${resting}/${changed}`);
+    check(Math.abs(resting - released) < .05,
+      `Returning to normal contact restores the thin body after a ${ratio} change`);
+    const sparse = widthAt(inkOutline(contactChange(ratio, 25)), 50);
+    const dense = widthAt(inkOutline(contactChange(ratio, 200)), 50);
+    check(Math.abs(sparse - dense) / dense < .04,
+      `Modest contact response is stable across sample rates: ${sparse}/${dense}`);
+  }
+  for (const ratio of [.2, 4]) {
+    const outline = inkOutline(contactChange(ratio));
+    const changed = widthAt(outline, 50);
+    check(changed >= 1.45 && changed <= 2.91,
+      `Extreme contact changes remain bounded, thin and readable: ${ratio}/${changed}`);
+  }
+  const smoothContact = contactChange(1.2);
+  const beforeChange = widthAt(inkOutline(smoothContact.slice(0, 30), false), 28);
+  const firstChange = widthAt(inkOutline(smoothContact.slice(0, 31), false), 30);
+  const settledChange = widthAt(inkOutline(smoothContact, false), 50);
+  check(firstChange > beforeChange && firstChange < settledChange - .05,
+    `Finger contact transitions are filtered rather than jumping to full width: ${beforeChange}/${firstChange}/${settledChange}`);
+  check(Math.abs(widthAt(inkOutline(smoothContact.slice(0, 30), false), 15)
+    - widthAt(inkOutline(smoothContact, false), 15)) < .05,
+  'Later finger contact changes preserve the width of existing ink');
+
   const scaledContact = contact.map(point => ({ ...point, width: point.width * 4, height: point.height * 4 }));
   const rotatedContact = contact.map(point => ({ ...point, width: point.height, height: point.width }));
   check(Math.abs(widthAt(inkOutline(scaledContact), 50) - contactWidths.firm) < .05,
@@ -216,5 +256,5 @@
     input.cancel(false);
     board.remove();
   }
-  return { checks, pressureWidths, contactWidths, pressure: 'passed', contact: 'passed', velocity: 'passed', metadata: 'passed' };
+  return { checks, pressureWidths, contactWidths, modestContactWidths, pressure: 'passed', contact: 'passed', velocity: 'passed', metadata: 'passed' };
 })()

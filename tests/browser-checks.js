@@ -208,6 +208,14 @@
   }
   check($('question').textContent === 'Kana 1 of 230', 'End of deck starts a new round');
   check(!$('completed'), 'No completion score is recorded or displayed');
+  choose('k');
+  for (let i = 0; board.dataset.kana !== 'k-ニ' && i < 115; i++) $('next').click();
+  check(board.dataset.kana === 'k-ニ', 'Select two parallel strokes to isolate positional order');
+  for (const reference of [...getTemplate(item()).strokes].reverse()) draw(reference.points);
+  $('check').click();
+  check(reviewed() && prominentWarning() && feedbackText() === 'Start stroke 2 below stroke 1.', 'Reversed stroke positions get a prominent warning even with matching count and directions');
+  $('check').click();
+  check(board.dataset.kana !== 'k-ニ' && hintsHidden() && !$('userInk').children.length && noWarning(), 'Next remains available after a positional warning and resets the drawing');
   choose('h');
   for (let i = 0; board.dataset.kana !== 'h-あ' && i < 115; i++) $('next').click();
   const template = getTemplate(item());
