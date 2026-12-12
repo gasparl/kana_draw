@@ -17,7 +17,7 @@ over defaults; **Basics only** switches to practicing just the basic kana.
 
 Draw freely, then press **Check** whenever you want to compare—even after the
 first stroke. It reveals the numbered guide and handwriting references and changes
-the main button to **Next**. “Count and directions look OK” requires the
+the main button to **Next**. “OK. Compare the shape.” requires the
 expected stroke count, roughly matching starting and ending directions for
 each stroke in order, and no clearly reversed stroke-start positions. A mismatch
 or unclear mark gets a suggestion without approval. Wrong counts, directions or
@@ -75,7 +75,7 @@ with newer HTML and breaking Next or hiding warning emphasis.
 After editing application assets, prepare a release with:
 
 ```sh
-python3 scripts/release.py 1.0.13
+python3 scripts/release.py 1.0.14
 python3 scripts/release.py --check
 ```
 
@@ -86,7 +86,7 @@ the current release. Browser checks reject stale fingerprints.
 
 Commit the resulting files to `main` for the existing GitHub Pages deployment;
 no hosting configuration or build step is needed. After publication, reload the
-page. If the phone still shows an old version, open the site with `?v=1.0.13`
+page. If the phone still shows an old version, open the site with `?v=1.0.14`
 (use the new release number next time). **Reload app** beneath About provides
 the same link. Refreshing does not remove saved practice options.
 

@@ -200,7 +200,7 @@
     check(!reviewed() && !$('check').disabled && !$('next').disabled, `Drawing never auto-completes: ${candidate.id}`);
     $('check').click();
     check(reviewed() && !$('check').disabled && $('next').hidden, `Check becomes Next: ${candidate.id}`);
-    check($('feedback').textContent === 'Count and directions look OK. Compare the shape.', `Canonical feedback describes the checked count and directions: ${candidate.id}`);
+    check($('feedback').textContent === 'OK. Compare the shape.', `Canonical feedback invites visual review: ${candidate.id}`);
     check(noWarning(), `Canonical drawing has no warning emphasis: ${candidate.id}`);
     check(!$('hint').disabled, `Hint available after completing ${candidate.id}`);
     $('check').click();
@@ -270,7 +270,7 @@
   $('clear').click();
   draw([{ x: 10, y: 10 }, { x: 10.1, y: 10.1 }]);
   $('check').click();
-  check(reviewed() && $('strokeCount').textContent === '1 stroke drawn', 'Even a tiny mark can be reviewed and moved past');
+  check(reviewed() && $('userInk').querySelectorAll('path').length === 1, 'Even a tiny mark can be reviewed and moved past');
   check(noApproval(), 'A tiny mark does not get approval');
   $('clear').click();
   for (let i = 0; i < template.strokes.length; i++) draw([{ x: 10 + i * 10, y: 10 }, { x: 10.1 + i * 10, y: 10.1 }]);

@@ -1,7 +1,7 @@
 // Practice state, input handling, and rendering.
 (() => {
   'use strict';
-  const VERSION = '1.0.13';
+  const VERSION = '1.0.14';
   const { getTemplate, el, svgPath, refPath, renderReference } = KanaDraw.kana;
   const { checkDrawing } = KanaDraw.matcher;
   const { normalizePreferences, buildDeck } = KanaDraw.practice;
@@ -91,12 +91,10 @@
     $('promptScript').textContent = script;
     const pronunciation = current.hira === 'ぢ' ? 'ji' : current.hira === 'づ' ? 'zu' : current.roma;
     $('romaji').textContent = pronunciation;
-    let detail = `${template.strokes.length} stroke${template.strokes.length === 1 ? '' : 's'}`;
-    if (current.hira === 'ぢ') detail += ' · chi with dakuten';
-    else if (current.hira === 'づ') detail += ' · tsu with dakuten';
-    else if (current.hira === 'じ') detail += ' · shi with dakuten';
-    else if (current.hira === 'ず') detail += ' · su with dakuten';
+    const detail = { 'ぢ': 'chi with dakuten', 'づ': 'tsu with dakuten',
+      'じ': 'shi with dakuten', 'ず': 'su with dakuten' }[current.hira] || '';
     $('promptDetail').textContent = detail;
+    $('promptDetail').hidden = !detail;
     $('drawingArea').classList.toggle('wide', template.w > 109);
     board.setAttribute('viewBox', `0 0 ${template.w} 109`);
     board.dataset.kana = current.id;
@@ -158,7 +156,6 @@
     }
   }
   function renderControls() {
-    $('strokeCount').textContent = `${strokes.length} stroke${strokes.length === 1 ? '' : 's'} drawn`;
     $('hint').setAttribute('aria-pressed', String(hintVisible()));
     $('hintLabel').textContent = hintVisible() ? 'Hide hint' : 'Show hint';
     $('undo').disabled = strokes.length === 0 && !drawing;
@@ -183,7 +180,7 @@
     hintShown = true;
     // Only a positive count and direction match can receive approval.
     reviewMessage = result.ok
-      ? 'Count and directions look OK. Compare the shape.'
+      ? 'OK. Compare the shape.'
       : result.why || 'Compare the numbered strokes below.';
     reviewWarning = !result.ok && result.warning === true;
     message(reviewMessage, reviewWarning);

@@ -36,7 +36,7 @@
   send('pointerup', reference.points.at(-1));
   check(!$('check').disabled, 'A complete touch gesture enables Check');
   $('check').click();
-  check($('feedback').textContent.startsWith('Count and directions look OK.'), 'Fallback without coalesced events retains matching directions');
+  check($('feedback').textContent === 'OK. Compare the shape.', 'Fallback without coalesced events retains matching directions');
   const finished = $('userInk').querySelector('path');
   const endpoint = reference.points.at(-1), box = finished.getBBox();
   check(endpoint.x >= box.x - 1 && endpoint.x <= box.x + box.width + 1 && endpoint.y >= box.y - 1 && endpoint.y <= box.y + box.height + 1, 'Fast release retains the final brush tip');
@@ -52,7 +52,7 @@
   send('pointerup', reference.points.at(-1));
   check(!$('check').disabled, 'A complete touch gesture enables Check');
   $('check').click();
-  check($('feedback').textContent.startsWith('Count and directions look OK.'), 'Coalesced samples are retained for recognition');
+  check($('feedback').textContent === 'OK. Compare the shape.', 'Coalesced samples are retained for recognition');
   $('clear').click();
 
   send('pointerdown', reference.points[0]);
@@ -64,7 +64,7 @@
   check($('live').getAttribute('d') === currentPath, 'Second finger does not take over the gesture');
   send('pointercancel', reference.points[1]);
   await tick();
-  check(!$('userInk').children.length && $('strokeCount').textContent === '0 strokes drawn', 'Cancellation discards pending frame without submitting a stroke');
+  check(!$('userInk').children.length && $('check').disabled, 'Cancellation discards pending frame without submitting a stroke');
 
   for (const interruption of ['clear', 'next', 'blur', 'resize', 'lostpointercapture']) {
     send('pointerdown', reference.points[0]);

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" data-version="1.0.13">
+<html lang="en" data-version="1.0.14">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Simple, forgiving hiragana and katakana handwriting practice. Works entirely offline, with a tracing hint whenever you need it.">
   <title>Kana Draw — Kana practice</title>
-  <link rel="stylesheet" href="styles.css?v=3d76bea8a087">
+  <link rel="stylesheet" href="styles.css?v=359d8a76f9fe">
 </head>
 <body>
   <header class="site-header">
@@ -44,7 +44,7 @@
       <div class="prompt">
         <p id="promptLabel">Write in <strong id="promptScript">hiragana</strong></p>
         <h2 id="romaji">a</h2>
-        <p class="detail" id="promptDetail">3 strokes</p>
+        <p class="detail" id="promptDetail" hidden></p>
       </div>
       <div class="drawing-area" id="drawingArea">
         <div class="board-toolbar">
@@ -54,12 +54,11 @@
             <span id="hintLabel">Show hint</span>
           </button>
         </div>
-        <svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 109 109" role="img" aria-label="Drawing surface. Draw with your mouse, finger or stylus." aria-describedby="drawingHelp strokeCount">
+        <svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 109 109" role="img" aria-label="Drawing surface. Draw with your mouse, finger or stylus." aria-describedby="drawingHelp">
           <g id="grid" aria-hidden="true"></g>
           <g id="guides" aria-hidden="true"></g>
           <g id="userInk" aria-hidden="true"></g>
         </svg>
-        <div class="board-footer"><span id="strokeCount">0 strokes drawn</span></div>
       </div>
       <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">Draw, then check. Skip anytime.</p>
       <div class="actions">
@@ -69,9 +68,7 @@
         <button type="button" id="check" class="primary" title="Check the drawing (K)" disabled>Check</button>
       </div>
     </section>
-    <section class="handwriting-references" id="handwritingReferences" aria-labelledby="referencesHeading" hidden>
-      <h2 id="referencesHeading">Handwriting references</h2>
-      <p>Other styles of the same kana.</p>
+    <section class="handwriting-references" id="handwritingReferences" aria-label="Handwriting examples" hidden>
       <div class="reference-grid">
         <figure>
           <svg id="animcjkReference" xmlns="http://www.w3.org/2000/svg" role="img" lang="ja"></svg>
@@ -102,7 +99,7 @@
         <p>Brush rendering uses <a href="https://github.com/steveruizok/perfect-freehand" target="_blank" rel="noreferrer">Perfect Freehand</a>, © Stephen Ruiz Ltd, under the <a href="licenses/Perfect-Freehand-MIT.txt">MIT license</a>.</p>
       </div>
     </details>
-    <p class="release-note"><span id="appVersion">Loading…</span> · <a id="reloadApp" href="?v=1.0.13">Reload app</a> · <a href="LICENSE" rel="license">Noncommercial licence</a></p>
+    <p class="release-note"><span id="appVersion">Loading…</span> · <a id="reloadApp" href="?v=1.0.14">Reload app</a> · <a href="LICENSE" rel="license">Noncommercial licence</a></p>
   </footer>
   <script defer src="js/kanjivg-data.js?v=f81103b3a252"></script>
   <script defer src="js/animcjk-data.js?v=5979a66916e6"></script>
@@ -112,6 +109,6 @@
   <script defer src="js/stroke-matcher.js?v=ef6f2a639f80"></script>
   <script defer src="js/vendor/perfect-freehand.js?v=e2291dd5352d"></script>
   <script defer src="js/drawing.js?v=a8b35a459c6b"></script>
-  <script defer src="js/app.js?v=6ec29bc41aea"></script>
+  <script defer src="js/app.js?v=b23b9231a187"></script>
 </body>
 </html>

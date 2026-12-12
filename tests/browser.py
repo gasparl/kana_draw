@@ -169,7 +169,7 @@ async def run(browser):
                     await evaluate("document.querySelector('#board').removeEventListener('pointermove',recordTouch); delete window.recordTouch; delete window.touchSamples;")
                     assert await evaluate("!document.querySelector('#check').disabled && document.querySelector('#check').textContent==='Check'"), 'Touch drawing must wait for Check'
                     await tap('#check')
-                    assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Count and directions look OK.')"), ('Native touch drawing failed', await evaluate("({kana:document.querySelector('#board').dataset.kana,feedback:document.querySelector('#feedback').textContent,action:document.querySelector('#check').textContent})"))
+                    assert await evaluate("document.querySelector('#feedback').textContent === 'OK. Compare the shape.'"), ('Native touch drawing failed', await evaluate("({kana:document.querySelector('#board').dataset.kana,feedback:document.querySelector('#feedback').textContent,action:document.querySelector('#check').textContent})"))
                     assert await evaluate("(() => {const button=document.querySelector('#check'), box=button.getBoundingClientRect();return button.textContent==='Next' && !button.disabled && box.width>=44 && box.height>=44;})()"), 'Next must remain a large touch target after review'
                     await screenshot(f'kana-brush-review-{width}')
                     for selector in ['#check', '#next']:
