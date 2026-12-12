@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
@@ -82,6 +83,39 @@ async def run(browser):
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         destination.write_bytes(base64.b64decode(result['data']))
 
+                async def tap(selector):
+                    # Trusted touch exercises hit testing and pointer capture release;
+                    # element.click() bypasses both and can hide phone regressions.
+                    await evaluate(f"document.querySelector({json.dumps(selector)}).scrollIntoView({{block:'center'}})")
+                    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+                    point = await evaluate(f"(() => {{const r=document.querySelector({json.dumps(selector)}).getBoundingClientRect();return {{x:r.left+r.width/2,y:r.top+r.height/2}};}})()")
+                    assert await evaluate(f"document.elementFromPoint({point['x']},{point['y']})?.closest('button')===document.querySelector({json.dumps(selector)})"), ('Touch target is covered', selector)
+                    await evaluate(f"""window.__kanaNativeTap = new Promise(resolve => {{
+                      const button=document.querySelector({json.dumps(selector)});
+                      const timeout=setTimeout(() => {{button.removeEventListener('click', clicked);resolve(false);}}, 1000);
+                      function clicked(event) {{clearTimeout(timeout);resolve(event.isTrusted);}}
+                      button.addEventListener('click', clicked, {{once:true}});
+                    }}); undefined""")
+                    await cdp('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{**point, 'id': 2}]})
+                    await cdp('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+                    assert await evaluate('window.__kanaNativeTap'), ('Trusted touch did not click its target', selector)
+                    await evaluate('delete window.__kanaNativeTap')
+                    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+
+                async def choose_kana(kana_id):
+                    # Start one complete round: seeking from an arbitrary position
+                    # can miss a glyph when the following round reshuffles.
+                    await evaluate(f"""(() => {{
+                      const id={json.dumps(kana_id)};
+                      document.querySelector(`[data-script="${{id[0]}}"]`).click();
+                      document.querySelector('#basicsOnly').click();
+                      for (const input of document.querySelectorAll('[name=forms]')) if (!input.checked) input.click();
+                      const total=Number(document.querySelector('#question').textContent.match(/[0-9]+/g)[1]);
+                      const board=document.querySelector('#board');
+                      for (let i=0;board.dataset.kana!==id && i<total;i++) document.querySelector('#next').click();
+                      if (board.dataset.kana!==id) throw new Error(`Could not select ${{id}} for the browser fixture`);
+                    }})()""")
+
                 await cdp('Runtime.enable')
                 await cdp('Page.enable')
                 await cdp('Network.enable')
@@ -98,7 +132,7 @@ async def run(browser):
                 print('Touch drawing checks:', json.dumps(result), flush=True)
 
                 # Check source examples and light/dark layouts at narrow viewport widths.
-                await evaluate("for (let i=0; document.querySelector('#board').dataset.kana!=='h-き' && i<115; i++) document.querySelector('#next').click();")
+                await choose_kana('h-き')
                 await evaluate("if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 for width, height, mobile in [(1280, 1000, False), (390, 844, True), (320, 740, True)]:
                     await cdp('Emulation.setDeviceMetricsOverride', {'width': width, 'height': height, 'deviceScaleFactor': 1, 'mobile': mobile})
@@ -110,7 +144,7 @@ async def run(browser):
                     assert all(button['width'] >= 44 and button['height'] >= 44 for button in targets), targets
                     print('Layout:', width, dimensions, flush=True)
                     await screenshot(f'kana-{width}')
-                await evaluate("for (let i=0; document.querySelector('#board').dataset.kana!=='h-きゃ' && i<115; i++) document.querySelector('#next').click();")
+                await choose_kana('h-きゃ')
                 await evaluate("if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 assert await evaluate('document.documentElement.scrollWidth <= innerWidth')
                 await screenshot('kana-combination')
@@ -118,31 +152,40 @@ async def run(browser):
                 await screenshot('kana-dark')
 
                 # Use trusted native touch input, beyond the synthetic events above.
-                await cdp('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
                 await cdp('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 1})
-                await evaluate("for (let i=0; document.querySelector('#board').dataset.kana!=='h-く' && i<115; i++) document.querySelector('#next').click(); document.querySelector('#board').scrollIntoView({block:'center'});")
-                await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-                points = await evaluate("(() => { const board=document.querySelector('#board'); const item=KanaDraw.kana.ALL.find(item=>item.id===board.dataset.kana); return KanaDraw.kana.getTemplate(item).strokes[0].points.map(point=>{const p=new DOMPoint(point.x,point.y).matrixTransform(board.getScreenCTM());return {x:p.x,y:p.y};}); })()")
-                await evaluate("window.touchSamples=[]; window.recordTouch=e=>touchSamples.push({pressure:e.pressure,width:e.width,height:e.height}); document.querySelector('#board').addEventListener('pointermove',recordTouch);")
-                for i, point in enumerate(points):
-                    # Android-style fixed pressure with a changing finger contact.
-                    radius = 4 + 3 * math.sin(math.pi * i / (len(points) - 1))
-                    await cdp('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{**point, 'id': 1, 'radiusX': radius, 'radiusY': radius, 'force': 1}]})
-                await cdp('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-                assert await evaluate("touchSamples.length>1 && touchSamples.every(p=>p.pressure===1) && Math.max(...touchSamples.map(p=>p.width))-Math.min(...touchSamples.map(p=>p.width))>1"), 'Native touch must exercise fixed pressure and variable contact geometry'
-                await evaluate("document.querySelector('#board').removeEventListener('pointermove',recordTouch); delete window.recordTouch; delete window.touchSamples;")
-                assert await evaluate("!document.querySelector('#check').disabled && document.querySelector('#check').textContent==='Check'"), 'Touch drawing must wait for Check'
-                await evaluate("document.querySelector('#check').click()")
-                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Count and directions look OK.')"), 'Native touch drawing failed'
-                assert await evaluate("(() => {const button=document.querySelector('#check'), box=button.getBoundingClientRect();return button.textContent==='Next' && !button.disabled && box.width>=44 && box.height>=44;})()"), 'Next must remain a large touch target after review'
-                await screenshot('kana-brush-review')
-                print('Native touch at 2× pixel density with fixed pressure and changing contact size: passed', flush=True)
+                for width, height in [(390, 844), (320, 740)]:
+                    await cdp('Emulation.setDeviceMetricsOverride', {'width': width, 'height': height, 'deviceScaleFactor': 2, 'mobile': True})
+                    await choose_kana('h-く')
+                    await evaluate("document.querySelector('#board').scrollIntoView({block:'center'})")
+                    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+                    points = await evaluate("(() => { const board=document.querySelector('#board'); const item=KanaDraw.kana.ALL.find(item=>item.id===board.dataset.kana); return KanaDraw.kana.getTemplate(item).strokes[0].points.map(point=>{const p=new DOMPoint(point.x,point.y).matrixTransform(board.getScreenCTM());return {x:p.x,y:p.y};}); })()")
+                    await evaluate("window.touchSamples=[]; window.recordTouch=e=>touchSamples.push({pressure:e.pressure,width:e.width,height:e.height}); document.querySelector('#board').addEventListener('pointermove',recordTouch);")
+                    for i, point in enumerate(points):
+                        # Android-style fixed pressure with a changing finger contact.
+                        radius = 4 + 3 * math.sin(math.pi * i / (len(points) - 1))
+                        await cdp('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{**point, 'id': 1, 'radiusX': radius, 'radiusY': radius, 'force': 1}]})
+                    await cdp('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+                    assert await evaluate("touchSamples.length>1 && touchSamples.every(p=>p.pressure===1) && Math.max(...touchSamples.map(p=>p.width))-Math.min(...touchSamples.map(p=>p.width))>1"), 'Native touch must exercise fixed pressure and variable contact geometry'
+                    await evaluate("document.querySelector('#board').removeEventListener('pointermove',recordTouch); delete window.recordTouch; delete window.touchSamples;")
+                    assert await evaluate("!document.querySelector('#check').disabled && document.querySelector('#check').textContent==='Check'"), 'Touch drawing must wait for Check'
+                    await tap('#check')
+                    assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Count and directions look OK.')"), ('Native touch drawing failed', await evaluate("({kana:document.querySelector('#board').dataset.kana,feedback:document.querySelector('#feedback').textContent,action:document.querySelector('#check').textContent})"))
+                    assert await evaluate("(() => {const button=document.querySelector('#check'), box=button.getBoundingClientRect();return button.textContent==='Next' && !button.disabled && box.width>=44 && box.height>=44;})()"), 'Next must remain a large touch target after review'
+                    await screenshot(f'kana-brush-review-{width}')
+                    for selector in ['#check', '#next']:
+                        before = await evaluate("document.querySelector('#question').textContent.match(/[0-9]+/g).map(Number)")
+                        await tap(selector)
+                        after = await evaluate("document.querySelector('#question').textContent.match(/[0-9]+/g).map(Number)")
+                        assert after == [before[0] % before[1] + 1, before[1]], ('Touch navigation did not advance exactly once', selector, before, after)
+                        assert await evaluate("document.querySelector('#check').textContent==='Check' && document.querySelector('#check').disabled && !document.querySelector('#next').hidden && !document.querySelector('#userInk').children.length"), 'Next and Skip must reset ink and controls'
+                        assert await evaluate("document.querySelector('#hint').getAttribute('aria-pressed')==='false' && !document.querySelector('#guides').children.length && document.querySelector('#handwritingReferences').hidden"), 'Next and Skip must hide the previous answer'
+                    print('Native touch drawing, Check, Next and Skip at 2× pixel density:', width, 'passed', flush=True)
 
                 # A pressure-varying pen example for visual review of all strokes.
+                await choose_kana('h-き')
                 await cdp('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-color-scheme', 'value': 'light'}]})
                 await evaluate("""(() => {
                   const board=document.querySelector('#board');
-                  for(let i=0;board.dataset.kana!=='h-き'&&i<115;i++)document.querySelector('#next').click();
                   const template=KanaDraw.kana.getTemplate(KanaDraw.kana.ALL.find(item=>item.id===board.dataset.kana));
                   for(const stroke of template.strokes) stroke.points.forEach((point,i,points)=>{
                     const screen=new DOMPoint(point.x,point.y).matrixTransform(board.getScreenCTM());
@@ -188,6 +231,7 @@ async def run(browser):
 
 
 if __name__ == '__main__':
+    subprocess.run([sys.executable, str(ROOT / 'scripts/release.py'), '--check'], check=True)
     chrome = os.environ.get('KANA_CHROME') or next((path for name in ['google-chrome', 'chromium', 'chromium-browser'] if (path := shutil.which(name))), None)
     if not chrome:
         raise SystemExit('Install Chrome/Chromium or set KANA_CHROME to its executable.')

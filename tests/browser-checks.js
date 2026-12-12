@@ -84,6 +84,7 @@
   };
   const noWarning = () => !$('feedback').classList.contains('warning') && !$('feedback').querySelector('.feedback-icon');
   const noApproval = () => !/\bOK\b/.test($('feedback').textContent);
+  check($('appVersion').textContent === `Version ${document.documentElement.dataset.version}`, 'The running app reports the expected release after initialization');
   check(hintsHidden(), 'The first kana starts with its guide and examples hidden');
   check(ALL.length === 230, 'Full inventory contains 230 practice items');
   check(new Set(ALL.map(candidate => candidate.id)).size === 230, 'No duplicate kana IDs');

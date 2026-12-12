@@ -1,6 +1,7 @@
 // Practice state, input handling, and rendering.
 (() => {
   'use strict';
+  const VERSION = '1.0.12';
   const { getTemplate, el, svgPath, refPath, renderReference } = KanaDraw.kana;
   const { checkDrawing } = KanaDraw.matcher;
   const { normalizePreferences, buildDeck } = KanaDraw.practice;
@@ -252,4 +253,7 @@
     if (action) { event.preventDefault(); action(); }
   });
   newRound();
+  // Report the code that actually initialized, not just the HTML's release.
+  const versionLabel = $('appVersion');
+  if (versionLabel) versionLabel.textContent = `Version ${VERSION}`;
 })();

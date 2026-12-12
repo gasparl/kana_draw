@@ -47,6 +47,7 @@ Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
 - `js/stroke-matcher.js`: lenient stroke-count and endpoint-direction checks, independent of the UI.
 - `js/*-data.js`: bundled drawings from three published sources.
 - `scripts/build-handwriting.py`: reproducible data extraction from pinned revisions.
+- `scripts/release.py`: release version and content fingerprints for cached assets.
 - `licenses/` and `THIRD_PARTY.md`: source credits, transformations, and licenses.
 - `LICENSE`: PolyForm Noncommercial 1.0.0 for the original application code.
 - `tests/`: browser checks for recognition, reference coverage, input, and persistence.
@@ -57,8 +58,29 @@ there are no module imports, runtime fetches, external fonts, or installation re
 
 ## Version and license
 
-The release version is displayed beneath About in `index.html`. Update that number
-when preparing a new release.
+The release version beneath About is set by the running app after initialization.
+CSS and JavaScript URLs include content fingerprints so a refreshed page loads
+the matching files, including on GitHub Pages. The v1.0.12 release retains the
+v1.0.5 brush implementation; it fixes the unversioned asset URLs that could mix
+old code with newer HTML and break Next or hide warning emphasis.
+
+After editing application assets, prepare a release with:
+
+```sh
+python3 scripts/release.py 1.0.12
+python3 scripts/release.py --check
+```
+
+Choose a new version for subsequent releases. The command updates the app's
+version, the HTML release marker and reload link, and every bundled script and
+stylesheet fingerprint. With no version argument it refreshes fingerprints for
+the current release. Browser checks reject stale fingerprints.
+
+Commit the resulting files to `main` for the existing GitHub Pages deployment;
+no hosting configuration or build step is needed. After publication, reload the
+page. If the phone still shows an old version, open the site with `?v=1.0.12`
+(use the new release number next time). **Reload app** beneath About provides
+the same link. Refreshing does not remove saved practice options.
 
 Original application code is licensed under [PolyForm Noncommercial 1.0.0](LICENSE),
 © 2026 Gaspar LUKACS. It permits use, modification, and sharing for noncommercial
@@ -153,6 +175,7 @@ With Chrome/Chromium and the Python `websockets` package available:
 
 ```sh
 python3 tests/browser.py
+python3 tests/cache-browser.py
 ```
 
 The runner starts an isolated temporary browser profile, opens the app directly
@@ -160,3 +183,6 @@ from disk with networking disabled, checks all 230 practice items and three sour
 datasets, exercises touch input and storage fallbacks, and verifies narrow layouts.
 It closes its browser afterward. Set `KANA_SCREENSHOTS` to a directory to save
 desktop, phone, combined-kana, and dark-mode screenshots during the run.
+The cache runner uses a local HTTP server under `/kana_draw/` to verify that
+obsolete cached files cannot override the fingerprinted assets, matching files
+can still be cached, and native touch taps advance after review.
