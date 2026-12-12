@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Simple, forgiving hiragana and katakana handwriting practice. Works entirely offline, with a tracing hint whenever you need it.">
+  <title>Kana Draw — Kana practice</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <svg viewBox="0 0 109 109" aria-hidden="true"><path d="M31 33 Q36 37 72 30 M50 18 C54 24 38 66 49 90 M66 44 C72 56 48 94 32 88 C10 78 39 48 65 51 C99 48 102 83 66 94" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
+      <span>Kana Draw</span>
+    </div>
+    <a class="about-link" href="#about">About</a>
+  </header>
+  <main>
+    <h1 class="sr-only">Kana practice</h1>
+    <div class="script-choices" id="scriptChoices" role="group" aria-label="Choose what to practice">
+      <button type="button" data-script="h" aria-pressed="true">Hiragana</button>
+      <button type="button" data-script="k" aria-pressed="false">Katakana</button>
+      <button type="button" data-script="both" aria-pressed="false">Both</button>
+    </div>
+    <details class="practice-options" id="practiceOptions">
+      <summary><span id="practiceSelection">Basic kana only · 46 kana</span><span class="options-action">Options</span></summary>
+      <div class="options-body">
+        <div class="options-heading"><strong>Add to the basics</strong><button type="button" class="reset-forms" id="basicsOnly">Basics only</button></div>
+        <div class="form-choices" role="group" aria-label="Optional kana forms">
+          <label><input type="checkbox" name="forms" value="voiced"><span>Voiced <small>ga, za, pa · ゛ ゜</small></span></label>
+          <label><input type="checkbox" name="forms" value="yoon"><span>Combinations <small>kya, shu, cho</small></span></label>
+          <label><input type="checkbox" name="forms" value="small"><span>Small kana <small>small tsu, ya, yu, yo</small></span></label>
+        </div>
+        <div class="order-choices" id="orderChoices" role="group" aria-label="Practice order">
+          <button type="button" data-order="basics-first" aria-pressed="true">Basics first</button>
+          <button type="button" data-order="mixed" aria-pressed="false">One per kana</button>
+        </div>
+        <p id="orderHelp">Practice all the basics first, then the added forms.</p>
+      </div>
+    </details>
+    <section class="practice" aria-label="Handwriting practice">
+      <div class="practice-meta"><span id="question">Kana 1 of 46</span><span id="completed">0 completed</span></div>
+      <div class="prompt">
+        <p id="promptLabel">Write in hiragana</p>
+        <h2 id="romaji">a</h2>
+        <p class="detail" id="promptDetail">3 strokes</p>
+      </div>
+      <div class="drawing-area" id="drawingArea">
+        <div class="board-toolbar">
+          <span class="board-label">Draw here</span>
+          <button type="button" class="hint-button" id="hint" aria-pressed="false" aria-controls="guides handwritingReferences" title="Show or hide the tracing hint and handwriting examples (H)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+            <span id="hintLabel">Show hint</span>
+          </button>
+        </div>
+        <svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 109 109" role="img" aria-label="Drawing surface. Draw with your mouse, finger or stylus." aria-describedby="drawingHelp strokeCount">
+          <g id="grid" aria-hidden="true"></g>
+          <g id="guides" aria-hidden="true"></g>
+          <g id="userInk" aria-hidden="true"></g>
+        </svg>
+        <div class="board-footer"><span id="strokeCount">0 strokes drawn</span><span id="practiceStage">Basic kana</span></div>
+      </div>
+      <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">Draw freely. Check when you’re ready, or skip anytime.</p>
+      <div class="actions">
+        <button type="button" id="undo" title="Undo the last stroke (U)" disabled>Undo</button>
+        <button type="button" id="clear" title="Clear this drawing (C)" disabled>Clear</button>
+        <button type="button" id="next" title="Move to the next kana (N)">Skip</button>
+        <button type="button" id="check" class="primary" title="Check the drawing (K)" disabled>Check</button>
+      </div>
+    </section>
+    <section class="handwriting-references" id="handwritingReferences" aria-labelledby="referencesHeading" hidden>
+      <h2 id="referencesHeading">Handwriting references</h2>
+      <p>Different styles of the same kana. Follow the outline above for stroke practice.</p>
+      <div class="reference-grid">
+        <figure>
+          <svg id="animcjkReference" xmlns="http://www.w3.org/2000/svg" role="img" lang="ja"></svg>
+          <figcaption><a href="https://github.com/parsimonhi/animCJK" target="_blank" rel="noreferrer">AnimCJK</a><span>Regular script</span></figcaption>
+        </figure>
+        <figure>
+          <svg id="kleeReference" xmlns="http://www.w3.org/2000/svg" role="img" lang="ja"></svg>
+          <figcaption><a href="https://github.com/fontworks-fonts/Klee" target="_blank" rel="noreferrer">Klee One</a><span>Pen style</span></figcaption>
+        </figure>
+      </div>
+    </section>
+    <p class="help" id="drawingHelp">Draw with a mouse, finger or pen. Close enough counts.</p>
+    <noscript><p>Enable JavaScript to draw and practice kana. Everything runs on your device.</p></noscript>
+  </main>
+  <footer id="about">
+    <p class="implementation-note">Built with HTML, CSS and JavaScript. Drawing checks run on your device, using KanjiVG stroke guides.</p>
+    <p class="storage-note" id="storageWarning" hidden>Your choices can’t be saved in this browser. You can still practice.</p>
+    <details>
+      <summary>About &amp; keyboard shortcuts</summary>
+      <div class="about-content">
+        <p>H: hint · U: undo · C: clear · N: skip · K: check.</p>
+        <p>Start with the 46 basics. Add voiced forms, combinations or small kana in Options. “Basics first” practices every selected form, with basics first. “One per kana” picks one form from each base family: ka or ga, ki or gi or kya, never all of them. Basic forms are favored.</p>
+        <p>Check allows variation in shape, size and position, and checks that strokes start roughly at the numbered dots in order. An accidental lift midway through a stroke is fine—continue nearby. Keep drawing after any check, or skip anytime. The hint stays on until you hide it.</p>
+        <p>This is a practice aid and may miss valid handwriting. The detached handwriting forms of き and さ are used.</p>
+        <p>Everything runs offline. Your practice and hint choices are saved on this device when browser storage is available.</p>
+        <p>The overlay uses original <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noreferrer">KanjiVG</a> stroke paths, © Ulrich Apel and contributors, under <a href="licenses/KanjiVG-CC-BY-SA-3.0.html">CC BY-SA 3.0</a>. Reference drawings use Japanese kana from <a href="https://github.com/parsimonhi/animCJK" target="_blank" rel="noreferrer">AnimCJK</a>, © FM-SH, under <a href="licenses/AnimCJK-LGPL-3.0.txt">LGPL 3.0 or later</a>, and <a href="https://github.com/fontworks-fonts/Klee" target="_blank" rel="noreferrer">Klee One</a> by Fontworks Inc., under the <a href="licenses/Klee-One-OFL.txt">SIL Open Font License 1.1</a>.</p>
+      </div>
+    </details>
+  </footer>
+  <script defer src="js/kanjivg-data.js"></script>
+  <script defer src="js/animcjk-data.js"></script>
+  <script defer src="js/klee-data.js"></script>
+  <script defer src="js/kana.js"></script>
+  <script defer src="js/practice.js"></script>
+  <script defer src="js/stroke-matcher.js"></script>
+  <script defer src="js/drawing.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
