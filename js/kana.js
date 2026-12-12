@@ -52,74 +52,75 @@
 
   function svgPath(parent, d, className) { return el('path', { d, class: className }, parent); }
 
-  // Small glyphs already carry their correct size and placement in each source.
-  // For a combination, only translate the second glyph; never shrink it again.
-  function glyphLayout(item) {
-    return [...item.char].map((char, i) => ({ char, x: i * 89 }));
-  }
-
-  // Measure actual SVG geometry, rather than relying on source side bearings.
-  // Only translate: small kana retain their size and paired glyphs stay together.
+  // Measure each source once so placement follows the visible handwriting,
+  // rather than font bearings or differences between source coordinate systems.
   let measuringSVG;
-  function centerOffset(group, width) {
+  const glyphBounds = new Map();
+  function measureGlyph(source, char) {
+    const key = `${source}-${char}`;
+    if (glyphBounds.has(key)) return glyphBounds.get(key);
     if (!measuringSVG) {
       measuringSVG = el('svg', { width: 0, height: 0, 'aria-hidden': 'true',
         style: 'position:absolute;visibility:hidden;pointer-events:none' }, document.body);
     }
-    measuringSVG.append(group);
+    const group = el('g', {}, measuringSVG);
+    for (const d of KanaDraw[source][char]) el('path', { d }, group);
     const bounds = group.getBBox();
     group.remove();
-    return { x: (width - bounds.width) / 2 - bounds.x, y: (109 - bounds.height) / 2 - bounds.y };
+    glyphBounds.set(key, bounds);
+    return bounds;
+  }
+
+  function glyphLayout(item, source) {
+    return [...item.char].map((char, i) => {
+      const small = item.type === 'yoon' && i === 1;
+      // Native small glyphs are still about 80% of full size. Reduce them to
+      // roughly half size for handwriting, low and left in their own square.
+      // See the Yokohama teaching reference linked in README.md.
+      const scale = (source === 'animcjk' ? 109 / 1024 : 1) * (small ? .65 : 1);
+      const bounds = measureGlyph(source, char);
+      return {
+        char, scale,
+        x: (i + (small ? .25 : .5)) * 109 - (bounds.x + bounds.width / 2) * scale,
+        y: (small ? .75 : .5) * 109 - (bounds.y + bounds.height / 2) * scale
+      };
+    });
   }
 
   const cache = new Map();
   function getTemplate(item) {
     if (cache.has(item.id)) return cache.get(item.id);
-    const strokes = glyphLayout(item).flatMap(({ char, x }) => {
+    const strokes = glyphLayout(item, 'kanjivg').flatMap(({ char, x, y, scale }) => {
       return KanaDraw.kanjivg[char].map(d => {
         const path = el('path', { d });
         const len = path.getTotalLength();
         const count = Math.max(28, Math.ceil(len / 2));
         const points = Array.from({ length: count }, (_, i) => {
           const point = path.getPointAtLength(len * i / (count - 1));
-          return { x: point.x + x, y: point.y };
+          return { x: point.x * scale + x, y: point.y * scale + y };
         });
-        return { d, s: 1, x, y: 0, len, points, start: points[0] };
+        return { d, x, y, scale, points, start: points[0] };
       });
     });
-    const width = item.char.length > 1 ? 198 : 109;
-    const group = el('g');
-    strokes.forEach(stroke => refPath(group, stroke, ''));
-    const offset = centerOffset(group, width);
-    strokes.forEach(stroke => {
-      stroke.x += offset.x;
-      stroke.y += offset.y;
-      stroke.points = stroke.points.map(p => ({ x: p.x + offset.x, y: p.y + offset.y }));
-      stroke.start = stroke.points[0];
-    });
-    const template = { w: width, strokes };
+    const template = { w: [...item.char].length * 109, strokes };
     cache.set(item.id, template);
     return template;
   }
 
   function refPath(parent, stroke, className) {
-    return el('path', { d: stroke.d, transform: `translate(${stroke.x} ${stroke.y}) scale(${stroke.s})`, class: className }, parent);
+    return el('path', { d: stroke.d, transform: `translate(${stroke.x} ${stroke.y}) scale(${stroke.scale})`, class: className }, parent);
   }
 
   function renderReference(svg, item, source) {
     svg.replaceChildren();
-    const width = item.char.length > 1 ? 198 : 109;
+    const width = [...item.char].length * 109;
     svg.setAttribute('viewBox', `0 0 ${width} 109`);
     svg.setAttribute('aria-label', `${item.char}, ${source === 'animcjk' ? 'AnimCJK' : 'Klee One'} handwriting reference`);
-    const scale = source === 'animcjk' ? 109 / 1024 : 1;
-    const centered = el('g');
-    for (const { char, x } of glyphLayout(item)) {
-      const group = el('g', { transform: `translate(${x} 0) scale(${scale})`, fill: 'currentColor' }, centered);
+    const layout = el('g', {}, svg);
+    for (const { char, x, y, scale } of glyphLayout(item, source)) {
+      const group = el('g', { transform: `translate(${x} ${y}) scale(${scale})`, fill: 'currentColor' }, layout);
       for (const d of KanaDraw[source][char]) el('path', { d }, group);
     }
-    const offset = centerOffset(centered, width);
-    centered.setAttribute('transform', `translate(${offset.x} ${offset.y})`);
-    svg.append(centered);
   }
 
   KanaDraw.kana = { ALL, getTemplate, el, svgPath, refPath, renderReference };

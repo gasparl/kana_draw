@@ -91,7 +91,7 @@ async def run(browser):
                 result = await evaluate((ROOT / 'tests/browser-checks.js').read_text())
                 print('Practice checks:', json.dumps(result), flush=True)
                 result = await evaluate((ROOT / 'tests/direction-checks.js').read_text())
-                print('Direction advice checks:', json.dumps(result), flush=True)
+                print('Stroke count and direction checks:', json.dumps(result), flush=True)
                 result = await evaluate((ROOT / 'tests/brush-checks.js').read_text())
                 print('Brush ink checks:', json.dumps(result), flush=True)
                 result = await evaluate((ROOT / 'tests/touch-checks.js').read_text())
@@ -99,6 +99,7 @@ async def run(browser):
 
                 # Check source examples and light/dark layouts at narrow viewport widths.
                 await evaluate("for (let i=0; document.querySelector('#board').dataset.kana!=='h-き' && i<115; i++) document.querySelector('#next').click();")
+                await evaluate("if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 for width, height, mobile in [(1280, 1000, False), (390, 844, True), (320, 740, True)]:
                     await cdp('Emulation.setDeviceMetricsOverride', {'width': width, 'height': height, 'deviceScaleFactor': 1, 'mobile': mobile})
                     await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
@@ -110,6 +111,7 @@ async def run(browser):
                     print('Layout:', width, dimensions, flush=True)
                     await screenshot(f'kana-{width}')
                 await evaluate("for (let i=0; document.querySelector('#board').dataset.kana!=='h-きゃ' && i<115; i++) document.querySelector('#next').click();")
+                await evaluate("if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 assert await evaluate('document.documentElement.scrollWidth <= innerWidth')
                 await screenshot('kana-combination')
                 await cdp('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-color-scheme', 'value': 'dark'}]})
@@ -131,7 +133,7 @@ async def run(browser):
                 await evaluate("document.querySelector('#board').removeEventListener('pointermove',recordTouch); delete window.recordTouch; delete window.touchSamples;")
                 assert await evaluate("!document.querySelector('#check').disabled && document.querySelector('#check').textContent==='Check'"), 'Touch drawing must wait for Check'
                 await evaluate("document.querySelector('#check').click()")
-                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Starting directions look OK.')"), 'Native touch drawing failed'
+                assert await evaluate("document.querySelector('#feedback').textContent.startsWith('Count and directions look OK.')"), 'Native touch drawing failed'
                 assert await evaluate("(() => {const button=document.querySelector('#check'), box=button.getBoundingClientRect();return button.textContent==='Next' && !button.disabled && box.width>=44 && box.height>=44;})()"), 'Next must remain a large touch target after review'
                 await screenshot('kana-brush-review')
                 print('Native touch at 2× pixel density with fixed pressure and changing contact size: passed', flush=True)
@@ -154,19 +156,25 @@ async def run(browser):
 
                 await evaluate("document.querySelector('[data-script=both]').click(); document.querySelector('[data-order=mixed]').click(); if(document.querySelector('#hint').getAttribute('aria-pressed')!=='true') document.querySelector('#hint').click();")
                 await load()
-                assert await evaluate("document.querySelector('#question').textContent.endsWith('of 92') && !document.querySelector('#handwritingReferences').hidden && document.querySelectorAll('[name=forms]:checked').length === 3 && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed') === 'true'"), 'Saved script, forms, order and hint not restored'
+                assert await evaluate("document.querySelector('#question').textContent.endsWith('of 92') && document.querySelectorAll('[name=forms]:checked').length === 3 && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed') === 'true'"), 'Saved script, forms and order not restored'
+                hints_hidden = "document.querySelector('#hint').getAttribute('aria-pressed')==='false' && !document.querySelector('#guides').children.length && document.querySelector('#handwritingReferences').hidden"
+                assert await evaluate(hints_hidden), 'Reload must hide a previously opened hint'
+                await evaluate("localStorage.setItem('kanaDrawOffline.v2', JSON.stringify({...JSON.parse(localStorage.getItem('kanaDrawOffline.v2')),hint:true}))")
+                await load()
+                assert await evaluate(hints_hidden), 'An old saved hint preference must not reveal the new answer'
+                assert await evaluate("Object.keys(JSON.parse(localStorage.getItem('kanaDrawOffline.v2'))).sort().join()==='forms,order,script'"), 'Saving current preferences must remove the old hint preference'
                 await evaluate("document.querySelector('#basicsOnly').click()")
                 await load()
                 assert await evaluate("!document.querySelector('[name=forms]:checked') && document.querySelector('[data-order=basics-first]').getAttribute('aria-pressed') === 'true'"), 'Saved basics-only preferences must override defaults'
-                await evaluate("localStorage.removeItem('kanaDrawOffline.v2'); localStorage.setItem('kanaDrawOffline.v1', JSON.stringify({settings:{script:'k',types:[],rows:[]}}));")
+                await evaluate("localStorage.removeItem('kanaDrawOffline.v2')")
                 await load()
-                assert await evaluate("document.querySelector('#question').textContent.endsWith('of 46') && document.querySelector('#promptLabel').textContent.includes('katakana') && [...document.querySelectorAll('[name=forms]:checked')].map(input=>input.value).join()==='voiced,yoon' && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed')==='true'"), 'Legacy preferences must preserve the script and use new defaults for missing choices'
+                assert await evaluate("document.querySelector('#question').textContent.endsWith('of 46') && document.querySelector('#promptLabel').textContent.includes('hiragana') && [...document.querySelectorAll('[name=forms]:checked')].map(input=>input.value).join()==='voiced,yoon' && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed')==='true'"), 'Missing preferences must use current defaults'
                 fixture = await cdp('Page.addScriptToEvaluateOnNewDocument', {'source': "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Unavailable', 'SecurityError'); } });"})
                 await load()
                 assert await evaluate("!document.querySelector('#storageWarning').hidden && !!document.querySelector('#board').dataset.kana"), 'Storage fallback failed'
                 assert await evaluate("[...document.querySelectorAll('[name=forms]:checked')].map(input=>input.value).join()==='voiced,yoon' && document.querySelector('[data-order=mixed]').getAttribute('aria-pressed')==='true'"), 'New defaults must also work without storage'
                 await cdp('Page.removeScriptToEvaluateOnNewDocument', {'identifier': fixture['identifier']})
-                print('Reload, legacy preferences, unavailable storage: passed', flush=True)
+                print('Reload, default preferences, unavailable storage: passed', flush=True)
                 assert not errors, errors
                 assert not remote_requests, remote_requests
                 print('Runtime errors: 0. External page requests: 0. Offline file:// loading: passed.', flush=True)

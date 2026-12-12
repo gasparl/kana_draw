@@ -8,7 +8,6 @@
   function normalizePreferences(saved = {}) {
     return {
       script: ['h', 'k', 'both'].includes(saved.script) ? saved.script : 'h',
-      hint: saved.hint === true,
       forms: Array.isArray(saved.forms) ? FORM_TYPES.filter(type => saved.forms.includes(type)) : ['voiced', 'yoon'],
       order: saved.order === 'basics-first' ? 'basics-first' : 'mixed'
     };

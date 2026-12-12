@@ -21,10 +21,12 @@ glyphs per source, composed into 230 practice items.
 
 The builder extracts original ordered stroke paths from `kanji/<hex-codepoint>.svg`.
 The paths are not simplified or redrawn. Stroke-number text and source SVG wrappers
-are omitted. Native small and voiced glyphs are retained. The UI translates the
-second glyph when composing yōon, centers the complete guide using its SVG bounds,
-and draws its own numbered marker at the beginning of every stroke. Centering
-translates the guide without changing its proportions or native small-kana size.
+are omitted. Native small and voiced glyphs are retained. The UI composes yōon in
+two full writing cells, scales the second glyph uniformly by 0.65, and positions
+it in the lower-left quarter of its cell for horizontal handwriting. The first
+glyph and standalone glyphs are centered by their actual SVG bounds. The UI draws
+its own numbered marker at the transformed beginning of every stroke. Published
+path data and glyph proportions remain unchanged.
 
 KanjiVG is the overlay source because it explicitly represents individual strokes,
 their direction, and their writing order. This is a practical source selection,
@@ -46,8 +48,9 @@ Only Japanese kana files in `svgsJaKana/<decimal-codepoint>.svg` are used. Their
 file-level headers permit LGPL 3 or later; this selection does not use Arphic-derived
 kanji outlines. The builder retains all filled outline paths and removes animations,
 clipping definitions, and animation centerlines. The display scales the native
-1024-unit square uniformly to 109 units and centers each complete reference using
-its SVG bounds. The editable path data, builder, exact
+1024-unit square uniformly to 109 units. It then uses the same cell layout and
+additional small-glyph scaling described above for KanjiVG, measured from each
+glyph’s actual SVG bounds. The editable path data, builder, exact
 revision, and original source locations are supplied so these assets can be replaced
 or regenerated independently of the application.
 
@@ -62,8 +65,9 @@ or regenerated independently of the application.
 
 The builder renders the required font glyph outlines into SVG paths, converts font
 coordinates to SVG coordinates, and rounds coordinates to three decimal places.
-Glyph proportions and native small-kana size are preserved. Complete references
-are translated to center their actual SVG bounds. No font file is loaded
+The builder preserves glyph proportions and native small-kana size. At display
+time, references use the same cell layout and additional small-glyph scaling
+described above for KanjiVG, without changing the bundled paths. No font file is loaded
 at runtime. The font license and credits accompany the rendered examples.
 
 Klee One is Fontworks' pencil/pen-style typeface. It is included to illustrate

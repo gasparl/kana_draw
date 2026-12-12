@@ -36,7 +36,7 @@
           <button type="button" data-order="basics-first" aria-pressed="false">Basics first</button>
           <button type="button" data-order="mixed" aria-pressed="true">One per kana</button>
         </div>
-        <p id="orderHelp">One form per base kana, chosen at random: ka or ga, never both. 46 prompts per round; basic forms are favored.</p>
+        <p id="orderHelp">One random form per kana: ka or ga, never both. Basics are favored.</p>
       </div>
     </details>
     <section class="practice" aria-label="Handwriting practice">
@@ -59,9 +59,9 @@
           <g id="guides" aria-hidden="true"></g>
           <g id="userInk" aria-hidden="true"></g>
         </svg>
-        <div class="board-footer"><span id="strokeCount">0 strokes drawn</span><span id="practiceStage">Basic kana</span></div>
+        <div class="board-footer"><span id="strokeCount">0 strokes drawn</span></div>
       </div>
-      <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">Draw freely. Check when you’re ready, or skip anytime.</p>
+      <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">Draw, then check. Skip anytime.</p>
       <div class="actions">
         <button type="button" id="undo" title="Undo the last stroke (U)" disabled>Undo</button>
         <button type="button" id="clear" title="Clear this drawing (C)" disabled>Clear</button>
@@ -71,7 +71,7 @@
     </section>
     <section class="handwriting-references" id="handwritingReferences" aria-labelledby="referencesHeading" hidden>
       <h2 id="referencesHeading">Handwriting references</h2>
-      <p>Different styles of the same kana. Follow the outline above for stroke practice.</p>
+      <p>Other styles of the same kana.</p>
       <div class="reference-grid">
         <figure>
           <svg id="animcjkReference" xmlns="http://www.w3.org/2000/svg" role="img" lang="ja"></svg>
@@ -83,26 +83,26 @@
         </figure>
       </div>
     </section>
-    <p class="help" id="drawingHelp">Draw, check the guide, and move on at your own pace.</p>
-    <noscript><p>Enable JavaScript to draw and practice kana. Everything runs on your device.</p></noscript>
+    <p class="help" id="drawingHelp">Check reveals the guide. Next moves on.</p>
+    <noscript><p>Enable JavaScript to practice.</p></noscript>
   </main>
   <footer id="about">
-    <p class="implementation-note">A small JavaScript practice tool with KanjiVG guides and pressure-sensitive brush ink. No scores or drawing history.</p>
-    <p class="storage-note" id="storageWarning" hidden>Your choices can’t be saved in this browser. You can still practice.</p>
+    <p class="implementation-note">JavaScript kana practice with KanjiVG guides and brush ink. No scores or history.</p>
+    <p class="storage-note" id="storageWarning" hidden>Practice works, but this browser can’t save your choices.</p>
     <details>
       <summary>About &amp; keyboard shortcuts</summary>
       <div class="about-content">
         <p>H: hint · U: undo · C: clear · N: next · K: check / next.</p>
-        <p>Voiced forms, combinations and “One per kana” are enabled by default. Change these or add small kana in Options. “Basics first” practices every selected form, with basics first. “One per kana” picks one form from each base family: ka or ga, ki or gi or kya, never all of them. Basic forms are favored.</p>
-        <p>Check reveals the guide and offers a light hint about each stroke’s starting direction. Wrong directions get a suggestion; incomplete or unclear strokes get neutral feedback. Position, size and the finished shape are yours to judge. Choose Next whenever you’re ready. Drawings aren’t scored or saved.</p>
-        <p>Thin brush ink responds gently to pressure, or changes in finger contact size when pressure is unavailable. Drawing speed provides a light fallback. The detached handwriting forms of き and さ are used.</p>
-        <p>Everything runs offline. Your practice and hint choices are saved on this device when browser storage is available.</p>
+        <p>Choose forms in Options. “Basics first” includes every selected form; “One per kana” picks one form per family, favoring basics.</p>
+        <p>Check compares stroke count and rough starting and ending directions, in order. Judge placement, size and shape with the guide; choose Next anytime.</p>
+        <p>Brush width responds to pressure, finger contact or drawing speed. Guides use detached き and さ.</p>
+        <p>Each new kana starts with hints hidden. Works offline; only practice options are saved.</p>
         <p>Original application code © 2026 Gaspar LUKACS, under <a href="LICENSE">PolyForm Noncommercial 1.0.0</a>. Use, modify and share for the purposes permitted by that licence. Commercial use outside those purposes requires separate permission. Bundled third-party code and handwriting assets retain the licences credited below.</p>
         <p>The overlay uses original <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noreferrer">KanjiVG</a> stroke paths, © Ulrich Apel and contributors, under <a href="licenses/KanjiVG-CC-BY-SA-3.0.html">CC BY-SA 3.0</a>. Reference drawings use Japanese kana from <a href="https://github.com/parsimonhi/animCJK" target="_blank" rel="noreferrer">AnimCJK</a>, © FM-SH, under <a href="licenses/AnimCJK-LGPL-3.0.txt">LGPL 3.0 or later</a>, and <a href="https://github.com/fontworks-fonts/Klee" target="_blank" rel="noreferrer">Klee One</a> by Fontworks Inc., under the <a href="licenses/Klee-One-OFL.txt">SIL Open Font License 1.1</a>.</p>
         <p>Brush rendering uses <a href="https://github.com/steveruizok/perfect-freehand" target="_blank" rel="noreferrer">Perfect Freehand</a>, © Stephen Ruiz Ltd, under the <a href="licenses/Perfect-Freehand-MIT.txt">MIT license</a>.</p>
       </div>
     </details>
-    <p class="release-note">Version 1.0.5 · <a href="LICENSE" rel="license">Noncommercial licence</a></p>
+    <p class="release-note">Version 1.0.11 · <a href="LICENSE" rel="license">Noncommercial licence</a></p>
   </footer>
   <script defer src="js/kanjivg-data.js"></script>
   <script defer src="js/animcjk-data.js"></script>

@@ -17,18 +17,22 @@ over defaults; **Basics only** switches to practicing just the basic kana.
 
 Draw freely, then press **Check** whenever you want to compare—even after the
 first stroke. It reveals the numbered guide and handwriting references and changes
-the main button to **Next**. Clearly matching starts get “Starting directions look
-OK”; a wrong direction gets a suggestion without approval. Incomplete drawings,
-extra strokes, and unclear or tiny marks get neutral comparison feedback.
-Position, scale, later curves, stroke count, and the final
-shape are yours to judge. Every review allows Next; there are no scores or saved
+the main button to **Next**. “Count and directions look OK” requires the
+expected stroke count and roughly matching starting and ending directions for
+each stroke, in order. A mismatch or unclear mark gets a suggestion without
+approval. Wrong counts or directions appear in bold with an exclamation icon;
+Next remains available. Direction checks allow a generous 75-degree difference and average
+movement over the first and last 15% of each stroke to soften touch jitter.
+Position, scale, middle curves, and the final shape are yours to judge.
+Every review allows Next; there are no scores or saved
 attempts. **Skip** is available before checking. Drawing, Undo, and Clear remain
 available after reviewing.
 
-**Show hint** can reveal the guide anytime. A manually chosen hint preference
-persists across prompts; an automatic reveal during Check applies only to the
-current prompt. Only practice preferences are stored locally, never drawings or
-review results. Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
+**Show hint** can reveal the guide anytime. Every new kana starts with hints
+hidden, including after a reload or a change of practice options. Hints revealed
+manually or by Check apply only to the current kana. Only practice preferences
+are stored locally, never hints, drawings or review results.
+Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
 **K** check / next.
 
 ## Files
@@ -40,7 +44,7 @@ review results. Shortcuts: **H** hint, **U** undo, **C** clear, **N** next,
 - `js/drawing.js`: pointer lifecycle, pressure/timing samples, and brush rendering.
 - `js/vendor/perfect-freehand.js`: locally bundled MIT-licensed stroke outlines.
 - `js/kana.js`: kana inventory, template composition, and reference rendering.
-- `js/stroke-matcher.js`: advisory initial-direction comparisons, independent of the UI.
+- `js/stroke-matcher.js`: lenient stroke-count and endpoint-direction checks, independent of the UI.
 - `js/*-data.js`: bundled drawings from three published sources.
 - `scripts/build-handwriting.py`: reproducible data extraction from pinned revisions.
 - `licenses/` and `THIRD_PARTY.md`: source credits, transformations, and licenses.
@@ -81,9 +85,15 @@ supplies a pen-style typeface rendering. These styles are identified separately;
 the Klee One examples are not presented as a stroke-order authority.
 
 All 164 individual glyphs required by the 230 practice items exist in every source.
-Combined kana translate the small glyph without shrinking it a second time.
-Each complete guide and reference is centered using its actual SVG bounds;
-proportions and the relative size of small kana are preserved.
+Combinations use two equal writing squares. The first kana is centered; the
+second is about half the size of its full-size counterpart and sits in the
+lower-left quarter of its own square, following the horizontal handwriting
+examples in [Yokohama’s teaching workbook, page 4](https://www.city.yokohama.lg.jp/kosodate-kyoiku/kyoiku/sesaku/nihongo/rensyocho.files/0047_20230424.pdf#page=4).
+The exact size is a practical display choice, not a prescribed handwriting ratio:
+native small glyphs are scaled by another 0.65, preserving each source’s shapes
+and proportions. Overlay paths, numbered starts, comparison points, and both
+reference styles share this layout. Standalone glyphs retain their native size
+and are centered using their actual SVG bounds.
 See [THIRD_PARTY.md](THIRD_PARTY.md) for exact revisions and licenses.
 
 ## Touch input
@@ -106,7 +116,7 @@ Pressure changes are smoothed over time and affect only new ink. Coalesced sampl
 retain force, contact geometry and timestamps, including stationary pressure
 changes. The processed dispatch event is not added twice. Release preserves the
 last active pressure and contact size. Smoothing affects the display only;
-initial-direction hints still use the raw coordinates, and the live tip follows
+direction checks still use the raw coordinates, and the live tip follows
 the pointer without prediction.
 
 Additional fingers are ignored. Cancellation, viewport changes and lost capture

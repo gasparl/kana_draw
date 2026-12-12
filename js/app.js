@@ -3,7 +3,7 @@
   'use strict';
   const { getTemplate, el, svgPath, refPath, renderReference } = KanaDraw.kana;
   const { checkDrawing } = KanaDraw.matcher;
-  const { normalizePreferences, selectPool, buildDeck } = KanaDraw.practice;
+  const { normalizePreferences, buildDeck } = KanaDraw.practice;
   const { inkPath, createInput } = KanaDraw.drawing;
   const $ = id => document.getElementById(id);
   const STORAGE_KEY = 'kanaDrawOffline.v2';
@@ -11,9 +11,7 @@
   function readPreferences() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (saved && typeof saved === 'object') return saved;
-      const previous = JSON.parse(localStorage.getItem('kanaDrawOffline.v1') || 'null');
-      return { script: previous?.settings?.script };
+      return saved && typeof saved === 'object' ? saved : {};
     } catch (_) {
       storageOK = false;
       return {};
@@ -23,15 +21,15 @@
   const preferences = normalizePreferences(saved);
   let deck = [], index = 0, current, template;
   let strokes = [], drawing = null;
-  let reviewed = false, reviewHint = false, reviewMessage = '';
-  const hintVisible = () => preferences.hint || reviewHint;
+  let reviewed = false, hintShown = false, reviewMessage = '', reviewWarning = false;
+  const hintVisible = () => hintShown;
   const board = $('board');
   const input = createInput(board, {
     canStart: () => !!template,
     onStart: points => {
       reviewed = false;
       drawing = points;
-      message('Keep drawing, or check when you’re ready.');
+      message('Check when ready.');
       renderBoard();
       renderControls();
     },
@@ -69,8 +67,8 @@
       ? `One per kana · ${deck.length} prompts`
       : preferences.forms.length ? `Basics + ${preferences.forms.map(type => formNames[type]).join(', ')}` : `Basic kana only · ${deck.length} kana`;
     $('orderHelp').textContent = preferences.order === 'mixed'
-      ? `One form per base kana, chosen at random: ka or ga, never both. ${deck.length} prompts per round; basic forms are favored.`
-      : `Practice the ${preferences.script === 'both' ? 92 : 46} basics first, then the added forms. ${selectPool(preferences).length} kana selected.`;
+      ? 'One random form per kana: ka or ga, never both. Basics are favored.'
+      : 'Basics first, then the selected forms.';
     savePreferences();
     loadCurrent();
   }
@@ -84,8 +82,9 @@
     template = getTemplate(current);
     strokes = [];
     reviewed = false;
-    reviewHint = false;
+    hintShown = false;
     reviewMessage = '';
+    reviewWarning = false;
     const script = current.script === 'h' ? 'hiragana' : 'katakana';
     $('question').textContent = `Kana ${index + 1} of ${deck.length}`;
     $('promptScript').textContent = script;
@@ -96,10 +95,7 @@
     else if (current.hira === 'づ') detail += ' · tsu with dakuten';
     else if (current.hira === 'じ') detail += ' · shi with dakuten';
     else if (current.hira === 'ず') detail += ' · su with dakuten';
-    else if (current.type === 'small') detail += ' · keep it small';
-    else if (current.type === 'yoon') detail += ' · second kana is small';
     $('promptDetail').textContent = detail;
-    $('practiceStage').textContent = { basic: 'Basic kana', voiced: 'Voiced kana', yoon: 'Combination', small: 'Small kana' }[current.type];
     $('drawingArea').classList.toggle('wide', template.w > 109);
     board.setAttribute('viewBox', `0 0 ${template.w} 109`);
     board.dataset.kana = current.id;
@@ -108,16 +104,27 @@
     renderBoard();
     renderControls();
     renderReferences();
-    message(hintVisible() ? 'Follow the numbered strokes at your own pace.' : 'Draw freely. Check when you’re ready, or skip anytime.');
+    message('Draw, then check. Skip anytime.');
   }
-  function message(text, kind = '') {
-    $('feedback').textContent = text;
-    $('feedback').className = 'feedback' + (kind ? ' ' + kind : '');
+  function message(text, warning = false) {
+    const feedback = $('feedback');
+    feedback.classList.toggle('warning', warning);
+    if (warning) {
+      const icon = document.createElement('span');
+      icon.className = 'feedback-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '!';
+      const emphasis = document.createElement('strong');
+      emphasis.textContent = text;
+      feedback.replaceChildren(icon, emphasis);
+    } else {
+      feedback.textContent = text;
+    }
   }
   function renderGrid() {
     const grid = $('grid');
     grid.replaceChildren();
-    for (const x of (template.w > 109 ? [54.5, 109, 143.5] : [54.5])) {
+    for (const x of (template.w > 109 ? [54.5, 109, 163.5] : [54.5])) {
       el('path', { d: `M${x} 0 V109`, class: 'grid' }, grid);
     }
     el('path', { d: `M0 54.5 H${template.w}`, class: 'grid' }, grid);
@@ -172,10 +179,13 @@
     if (!strokes.length || drawing) return;
     const result = checkDrawing(strokes, template);
     reviewed = true;
-    reviewHint = true;
-    // Advice and uncertain results must never be prefixed with approval.
-    reviewMessage = result.why || 'Starting directions look OK. Compare the shape with the guide.';
-    message(reviewMessage);
+    hintShown = true;
+    // Only a positive count and direction match can receive approval.
+    reviewMessage = result.ok
+      ? 'Count and directions look OK. Compare the shape.'
+      : result.why || 'Compare the numbered strokes below.';
+    reviewWarning = !result.ok && result.warning === true;
+    message(reviewMessage, reviewWarning);
     renderBoard();
     renderControls();
     renderReferences();
@@ -187,7 +197,7 @@
     reviewed = false;
     renderBoard();
     renderControls();
-    message('Stroke removed. Give it another try.');
+    message('Stroke removed.');
   }
   function clear() {
     releasePointer();
@@ -195,17 +205,15 @@
     reviewed = false;
     renderBoard();
     renderControls();
-    message('A fresh start. Draw whenever you’re ready.');
+    message('Drawing cleared.');
   }
   function toggleHint() {
-    preferences.hint = !hintVisible();
-    reviewHint = false;
-    savePreferences();
+    hintShown = !hintShown;
     renderBoard();
     renderControls();
     renderReferences();
-    if (reviewed) message(reviewMessage);
-    else message(hintVisible() ? 'Follow the numbered strokes at your own pace.' : 'Hint hidden. Keep drawing at your own pace.');
+    if (reviewed) message(reviewMessage, reviewWarning);
+    else message(hintVisible() ? 'Follow the numbered strokes.' : 'Hint hidden.');
   }
   function next() {
     if (index === deck.length - 1) newRound();

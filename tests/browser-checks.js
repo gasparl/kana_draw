@@ -10,6 +10,7 @@
   }
   function item() { return ALL.find(candidate => candidate.id === board.dataset.kana); }
   function hintVisible() { return $('hint').getAttribute('aria-pressed') === 'true'; }
+  function hintsHidden() { return !hintVisible() && !$('guides').children.length && $('handwritingReferences').hidden; }
   function choose(script) { document.querySelector(`[data-script="${script}"]`).click(); }
   function chooseForms(types) {
     document.querySelectorAll('[name="forms"]').forEach(checkbox => {
@@ -28,8 +29,62 @@
     points.slice(1, -1).forEach(point => pointEvent('pointermove', point));
     pointEvent('pointerup', points[points.length - 1]);
   }
+  function boundsIn(nodes, parent) {
+    const inverse = parent.getScreenCTM().inverse();
+    const corners = nodes.flatMap(node => {
+      const bounds = node.getBBox();
+      const transform = inverse.multiply(node.getScreenCTM());
+      return [[bounds.x, bounds.y], [bounds.x + bounds.width, bounds.y],
+        [bounds.x, bounds.y + bounds.height], [bounds.x + bounds.width, bounds.y + bounds.height]]
+        .map(([x, y]) => new DOMPoint(x, y).matrixTransform(transform));
+    });
+    const x = Math.min(...corners.map(point => point.x));
+    const y = Math.min(...corners.map(point => point.y));
+    return { x, y, width: Math.max(...corners.map(point => point.x)) - x,
+      height: Math.max(...corners.map(point => point.y)) - y };
+  }
+  function centeredAt(bounds, x, y) {
+    return Math.abs(bounds.x + bounds.width / 2 - x) < .02 &&
+      Math.abs(bounds.y + bounds.height / 2 - y) < .02;
+  }
+  const regularSizes = new Map();
+  function regularSize(source, smallChar) {
+    const char = String.fromCodePoint(smallChar.codePointAt(0) + 1);
+    const key = `${source}-${char}`;
+    if (!regularSizes.has(key)) {
+      const svg = KanaDraw.kana.el('svg', { width: 0, height: 0,
+        style: 'position:absolute;visibility:hidden;pointer-events:none' }, document.body);
+      const group = KanaDraw.kana.el('g', {}, svg);
+      for (const d of KanaDraw[source][char]) KanaDraw.kana.el('path', { d }, group);
+      const bounds = group.getBBox();
+      const scale = source === 'animcjk' ? 109 / 1024 : 1;
+      regularSizes.set(key, { width: bounds.width * scale, height: bounds.height * scale });
+      svg.remove();
+    }
+    return regularSizes.get(key);
+  }
+  function checkCombination(first, small, source, candidate) {
+    const name = `${source} ${candidate.id}`;
+    check(centeredAt(first, 54.5, 54.5), `Normal kana centered in its own first cell: ${name}`);
+    check(centeredAt(small, 136.25, 81.75), `Small kana sits in the lower-left of its own second cell: ${name}`);
+    const regular = regularSize(source, [...candidate.char][1]);
+    check(small.width / regular.width >= .47 && small.width / regular.width <= .56 &&
+      small.height / regular.height >= .47 && small.height / regular.height <= .56,
+    `Small kana is approximately half the corresponding full-size kana: ${name}`);
+    check(first.x + first.width < small.x, `Combination glyphs do not overlap: ${name}`);
+  }
   const reviewed = () => $('check').textContent === 'Next' && !$('check').disabled && $('next').hidden;
+  const feedbackText = () => $('feedback').querySelector('strong')?.textContent || $('feedback').textContent;
+  const prominentWarning = () => {
+    const feedback = $('feedback'), emphasis = feedback.querySelector('strong');
+    const icon = feedback.querySelector('.feedback-icon');
+    return feedback.classList.contains('warning') && emphasis &&
+      Number(getComputedStyle(emphasis).fontWeight) >= 600 &&
+      icon?.textContent === '!' && icon.getAttribute('aria-hidden') === 'true';
+  };
+  const noWarning = () => !$('feedback').classList.contains('warning') && !$('feedback').querySelector('.feedback-icon');
   const noApproval = () => !/\bOK\b/.test($('feedback').textContent);
+  check(hintsHidden(), 'The first kana starts with its guide and examples hidden');
   check(ALL.length === 230, 'Full inventory contains 230 practice items');
   check(new Set(ALL.map(candidate => candidate.id)).size === 230, 'No duplicate kana IDs');
   const glyphs = new Set(ALL.flatMap(candidate => [...candidate.char]));
@@ -61,6 +116,7 @@
   check(defaults.script === 'h' && !defaults.forms.length && defaults.order === 'mixed', 'Unknown forms are removed and invalid order uses the default');
   const fresh = normalizePreferences();
   check(fresh.forms.join() === 'voiced,yoon' && fresh.order === 'mixed', 'Missing preferences enable voiced, combinations and one per kana');
+  check(!Object.hasOwn(normalizePreferences({ hint: true }), 'hint'), 'Old saved hint visibility is ignored');
   const basic = normalizePreferences({ forms: [], order: 'basics-first' });
   check(!basic.forms.length && basic.order === 'basics-first', 'Explicit saved basics-only choices override the defaults');
   let seed = 42;
@@ -91,13 +147,14 @@
   document.querySelector('[data-order="basics-first"]').click();
   choose('both');
   check($('question').textContent.endsWith('of 230'), 'All options retain access to all 230 items');
-  if (!hintVisible()) $('hint').click();
-  check(!$('handwritingReferences').hidden, 'Hint reveals reference cards');
   check(!board.contains($('handwritingReferences')), 'Alternative examples are outside the drawing surface');
-  check($('handwritingReferences').getBoundingClientRect().top >= document.querySelector('.practice').getBoundingClientRect().bottom, 'References sit below the practice controls');
   const visited = new Set();
   for (let i = 0; i < ALL.length; i++) {
     const candidate = item();
+    check(hintsHidden(), `Every new kana starts with its guide and examples hidden: ${candidate.id}`);
+    $('hint').click();
+    check(hintVisible() && !$('handwritingReferences').hidden, `Hint reveals the current guide and reference cards: ${candidate.id}`);
+    if (i === 0) check($('handwritingReferences').getBoundingClientRect().top >= document.querySelector('.practice').getBoundingClientRect().bottom, 'References sit below the practice controls');
     check(!visited.has(candidate.id), `No repeat before deck exhausted: ${candidate.id}`);
     visited.add(candidate.id);
     if (i < 92) check(candidate.type === 'basic', 'Entire basic set comes before advanced prompts');
@@ -108,8 +165,19 @@
       const bounds = marker.getBBox();
       check(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= template.w && bounds.y + bounds.height <= 109, `Unclipped start marker: ${candidate.id}`);
     }
-    const guideBounds = $('guides').querySelector('.guide-outlines').getBBox();
-    check(Math.abs(guideBounds.x + guideBounds.width / 2 - template.w / 2) < .02 && Math.abs(guideBounds.y + guideBounds.height / 2 - 54.5) < .02, `Centered overlay: ${candidate.id}`);
+    const outlines = $('guides').querySelector('.guide-outlines');
+    const guideBounds = outlines.getBBox();
+    const combined = [...candidate.char].length === 2;
+    if (combined) {
+      check(template.w === 218 && board.viewBox.baseVal.width === 218, `Combination uses two complete practice cells: ${candidate.id}`);
+      const paths = [...outlines.querySelectorAll('path')];
+      const split = KanaDraw.kanjivg[[...candidate.char][0]].length;
+      checkCombination(boundsIn(paths.slice(0, split), outlines), boundsIn(paths.slice(split), outlines), 'kanjivg', candidate);
+      check(!$('promptDetail').textContent.includes('small'), `Combination prompt omits small-kana instruction: ${candidate.id}`);
+    } else {
+      check(centeredAt(guideBounds, 54.5, 54.5), `Centered overlay: ${candidate.id}`);
+    }
+    check(guideBounds.x >= -.1 && guideBounds.y >= -.1 && guideBounds.x + guideBounds.width <= template.w + .1 && guideBounds.y + guideBounds.height <= 109.1, `No clipped overlay strokes: ${candidate.id}`);
     check($('check').disabled && !$('next').disabled, `Skip available before drawing: ${candidate.id}`);
     for (const [source, id] of [['animcjk', 'animcjkReference'], ['klee', 'kleeReference']]) {
       const count = [...candidate.char].reduce((sum, char) => sum + KanaDraw[source][char].length, 0);
@@ -117,17 +185,25 @@
       check($(id).getAttribute('aria-label').includes(candidate.char), `Current ${source} reference label`);
       const bounds = $(id).getBBox();
       const viewBox = $(id).viewBox.baseVal;
-      check(Math.abs(bounds.x + bounds.width / 2 - viewBox.width / 2) < .02 && Math.abs(bounds.y + bounds.height / 2 - 54.5) < .02, `Centered ${source} reference: ${candidate.id}`);
+      if (combined) {
+        check(viewBox.width === 218, `Two-cell ${source} reference: ${candidate.id}`);
+        const groups = [...$(id).firstElementChild.children];
+        check(groups.length === 2, `Each ${source} reference glyph has its own layout: ${candidate.id}`);
+        checkCombination(boundsIn([groups[0]], $(id)), boundsIn([groups[1]], $(id)), source, candidate);
+      } else {
+        check(centeredAt(bounds, 54.5, 54.5), `Centered ${source} reference: ${candidate.id}`);
+      }
       check(bounds.x >= -.1 && bounds.y >= -.1 && bounds.x + bounds.width <= viewBox.width + .1 && bounds.y + bounds.height <= viewBox.height + .1, `No clipped ${source} strokes: ${candidate.id}`);
     }
     for (const reference of template.strokes) draw(reference.points);
     check(!reviewed() && !$('check').disabled && !$('next').disabled, `Drawing never auto-completes: ${candidate.id}`);
     $('check').click();
     check(reviewed() && !$('check').disabled && $('next').hidden, `Check becomes Next: ${candidate.id}`);
-    check($('feedback').textContent === 'Starting directions look OK. Compare the shape with the guide.', `Canonical feedback describes only the checked directions: ${candidate.id}`);
+    check($('feedback').textContent === 'Count and directions look OK. Compare the shape.', `Canonical feedback describes the checked count and directions: ${candidate.id}`);
+    check(noWarning(), `Canonical drawing has no warning emphasis: ${candidate.id}`);
     check(!$('hint').disabled, `Hint available after completing ${candidate.id}`);
     $('check').click();
-    check(hintVisible() && !$('handwritingReferences').hidden, 'Hint and examples persist after next');
+    check(hintsHidden(), 'Next hides both manually opened hints and the review guide');
   }
   check($('question').textContent === 'Kana 1 of 230', 'End of deck starts a new round');
   check(!$('completed'), 'No completion score is recorded or displayed');
@@ -144,13 +220,18 @@
   $('check').click();
   check(reviewed() && $('userInk').innerHTML === ink, 'Early review retains the drawing and enables Next');
   check(noApproval(), 'An unfinished drawing does not get approval');
+  check(feedbackText() === 'Expected 3 strokes; you drew 1.' && prominentWarning(), 'Missing strokes get bold count feedback with an accessible decorative exclamation mark');
   check(hintVisible() && !$('handwritingReferences').hidden, 'Check always reveals the full guide and examples');
-  check(JSON.parse(localStorage.getItem('kanaDrawOffline.v2')).hint === false, 'Automatic reveal does not change saved hint preference');
+  check(!Object.hasOwn(JSON.parse(localStorage.getItem('kanaDrawOffline.v2')), 'hint'), 'Automatic reveal does not store hint visibility');
   $('hint').click();
   check($('handwritingReferences').hidden && !$('guides').children.length, 'Hint can still be hidden after review');
   check($('userInk').innerHTML === ink && reviewed(), 'Hint toggle preserves the drawing and Next');
+  check(prominentWarning() && feedbackText() === 'Expected 3 strokes; you drew 1.', 'Hiding the hint preserves the count warning');
+  $('hint').click();
+  check(prominentWarning() && reviewed() && hintVisible(), 'Showing the hint preserves the warning and enabled Next');
   $('undo').click();
   check(!$('userInk').children.length && $('check').disabled && !$('next').hidden, 'Undo restores Check and Skip');
+  check(noWarning(), 'Undo clears stale warning emphasis');
   const start = template.strokes[0].start;
   draw([start, {x:start.x - 20, y:start.y}]);
   for (const reference of template.strokes.slice(1)) draw(reference.points);
@@ -158,14 +239,26 @@
   $('check').click();
   check(reviewed() && $('feedback').textContent.includes('Stroke 1 usually starts'), 'Direction hint is advisory and still enables Next');
   check(noApproval(), 'An obviously wrong direction does not get approval');
+  check(prominentWarning(), 'An obviously wrong starting direction gets prominent feedback');
   check($('userInk').innerHTML === beforeReview && !$('check').disabled, 'Directional feedback leaves all ink editable');
   draw([{x:5,y:5},{x:100,y:100}]);
   check(!reviewed() && $('check').textContent === 'Check' && $('userInk').querySelectorAll('path').length === 4, 'Drawing after review restores Check');
+  check(noWarning(), 'Drawing after review clears the previous warning');
   $('undo').click();
   $('check').click();
-  check(reviewed(), 'Review works again after an edit');
+  check(reviewed() && prominentWarning(), 'Review after an edit restores the directional warning and enables Next');
   $('clear').click();
   check(!$('userInk').children.length && $('undo').disabled && $('clear').disabled && $('check').disabled, 'Clear resets drawing and controls');
+  check(noWarning() && !$('next').disabled && !$('next').hidden, 'Clear removes the warning and keeps Skip available');
+  const firstPoints = template.strokes[0].points;
+  const pivotIndex = Math.floor(firstPoints.length * .7), pivot = firstPoints[pivotIndex];
+  draw(firstPoints.map((point, index) => index <= pivotIndex ? point : { x: 2 * pivot.x - point.x, y: 2 * pivot.y - point.y }));
+  for (const reference of template.strokes.slice(1)) draw(reference.points);
+  const wrongEndInk = $('userInk').innerHTML;
+  $('check').click();
+  check(reviewed() && noApproval() && feedbackText().startsWith('Stroke 1 usually ends ') && prominentWarning(), 'A correct start with an opposite ending receives prominent specific feedback and allows Next');
+  check(hintVisible() && !$('handwritingReferences').hidden && $('userInk').innerHTML === wrongEndInk, 'Wrong-ending feedback reveals the guide and preserves ink');
+  $('clear').click();
   draw([{ x: 10, y: 10 }, { x: 10.1, y: 10.1 }]);
   $('check').click();
   check(reviewed() && $('strokeCount').textContent === '1 stroke drawn', 'Even a tiny mark can be reviewed and moved past');
@@ -174,23 +267,41 @@
   for (let i = 0; i < template.strokes.length; i++) draw([{ x: 10 + i * 10, y: 10 }, { x: 10.1 + i * 10, y: 10.1 }]);
   $('check').click();
   check(reviewed() && noApproval(), 'Matching the stroke count with tiny marks does not get approval');
+  check(noWarning(), 'Unclear strokes use ordinary feedback without warning emphasis');
   check(hintVisible() && !$('handwritingReferences').hidden, 'Unclear drawings still reveal the guide and examples');
   $('clear').click();
   for (const reference of template.strokes) draw(reference.points);
   draw([{ x: 5, y: 5 }, { x: 100, y: 100 }]);
   $('check').click();
-  check(reviewed() && noApproval(), 'Extra strokes get neutral feedback and allow Next');
+  check(reviewed() && noApproval() && feedbackText() === 'Expected 3 strokes; you drew 4.' && prominentWarning(), 'Extra strokes get prominent count feedback and allow Next');
   const previous = board.dataset.kana;
   $('check').click();
   check(board.dataset.kana !== previous && $('check').disabled && $('check').textContent === 'Check', 'Next advances and resets the primary action');
-  check(!hintVisible() && $('handwritingReferences').hidden, 'Automatic review guide does not reveal the next answer');
+  check(noWarning() && !$('next').disabled && !$('next').hidden, 'Next clears the warning and leaves Skip available on the new kana');
+  check(hintsHidden(), 'Automatic review guide does not reveal the next answer');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true }));
   check(hintVisible(), 'Keyboard hint shortcut');
+  $('next').click();
+  check(hintsHidden(), 'Skip hides a manually opened hint');
+  $('hint').click();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+  check(hintsHidden(), 'Keyboard Next hides a manually opened hint');
+  $('hint').click();
   choose('k');
-  check(hintVisible() && !$('handwritingReferences').hidden, 'Script switching preserves manual hint preference');
+  check(hintsHidden(), 'Script switching starts with hints hidden');
   check($('promptLabel').textContent.includes('katakana'), 'Prompt distinguishes script');
+  for (const [action, name] of [
+    [() => document.querySelector('[name="forms"][value="small"]').click(), 'Changing optional forms'],
+    [() => document.querySelector('[data-order="mixed"]').click(), 'Changing practice order'],
+    [() => $('basicsOnly').click(), 'Starting a basics-only round']
+  ]) {
+    $('hint').click();
+    action();
+    check(hintsHidden(), `${name} hides the previous hint`);
+  }
   const saved = JSON.parse(localStorage.getItem('kanaDrawOffline.v2'));
-  check(Object.keys(saved).sort().join() === 'forms,hint,order,script', 'Only practice preferences are stored');
+  check(Object.keys(saved).sort().join() === 'forms,order,script', 'Only script, forms and order are stored');
+  chooseForms(['voiced', 'yoon', 'small']);
   choose('h');
   return { checks, glyphs: glyphs.size, templates: ALL.length, reviewedCharacters: visited.size };
 })()
